@@ -139,7 +139,8 @@ const Table = (props) => {
           },
           {
             Header: 'Gender',
-            accessor: 'gender',
+            accessor: (row) => row.Gender ?? row.gender,
+            id: 'Gender', // Required when accessor is a function
           },
           // {
           //   Header: 'Address',
