@@ -2,6 +2,7 @@ import axios from "axios";
 import { showAlert } from "../components/core/errorhandling";
 import { apiUrl, baseUrl } from "./urls";
 import { connect } from "react-redux";
+import { static_access_token } from "../config/appConfig";
 // import AesUtil from "./AESUtil";
 // const aesUtil = new AesUtil(256, 1000);
 
@@ -58,6 +59,48 @@ const mapStateToProps = ({ storeState }) => {
   // console.log(storeState, ">>APi Services");
   return { auth: storeState.userBO.Authorization };
 };
+
+export const sendTokenAPI = (param) => {
+    let subURL = `save/mfa/user/sendToken`
+    let url = `${apiUrl}${subURL}`
+
+   return axios({
+        method: 'POST',
+        url: `${url}`,
+        headers: { Authorization: 'Basic '+static_access_token },
+        data: param
+    }).then((response => {
+        return response.data
+    }))
+}
+
+export const validateTokenAPI = (param) => {
+    let subURL = `save/mfa/user/validate/token`
+    let url = `${apiUrl}${subURL}`
+
+   return axios({
+        method: 'POST',
+        url: `${url}`,
+        headers: { Authorization: 'Basic '+static_access_token },
+        data: param
+    }).then((response => {
+        return response.data
+    }))
+}
+
+export const updatePasswordAPI = (param) => {
+    let subURL = `rtmpro/subscribe/updatePassword`
+    let url = `${apiUrl}${subURL}`
+
+   return axios({
+        method: 'POST',
+        url: `${url}`,
+        headers: { Authorization: 'Basic '+static_access_token },
+        data: param
+    }).then((response => {
+        return response.data
+    }))
+}
 
 export const loginApi = (param) => {
   let subURL =
