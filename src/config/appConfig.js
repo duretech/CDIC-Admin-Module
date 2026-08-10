@@ -28,6 +28,7 @@ export const adminAccountEmail = "YOUR_ADMIN_ACCOUNT_EMAIL";
 export const adminAccountPassword = "YOUR_ADMIN_ACCOUNT_PASSWORD";
 export const data_export = true;
 export const data_export_filter = true;
+export const static_access_token = "YOUR_BASIC_AUTH_KEY" // REPLACE WITH YOUR BASIC AUTH KEY
 
 
 
