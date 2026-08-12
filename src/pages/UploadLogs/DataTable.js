@@ -14,6 +14,95 @@ import {
   faFileExcel,
 } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
+import swal from "sweetalert";
+
+const getErrorFilePath = (fileUrl) => {
+  if (!fileUrl) return null;
+
+  let path = fileUrl;
+  try {
+    if (fileUrl.startsWith("http")) {
+      path = new URL(fileUrl).pathname;
+    }
+  } catch {
+    path = fileUrl;
+  }
+
+  const lastDot = path.lastIndexOf(".");
+  if (lastDot === -1) return `${path}_onlyError`;
+  return `${path.slice(0, lastDot)}_onlyError${path.slice(lastDot)}`;
+};
+
+const checkFileExists = async (path) => {
+  try {
+    let response = await fetch(path, { method: "HEAD" });
+    if (response.ok) return true;
+    if (response.status === 404) return false;
+    if (response.status === 405 || response.status === 403) {
+      response = await fetch(path, {
+        method: "GET",
+        headers: { Range: "bytes=0-0" },
+      });
+      if (response.status === 404) return false;
+      return response.ok || response.status === 206;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+function ErrorFileCell({ fileUrl, status }) {
+  const { t } = useTranslation();
+  const [checking, setChecking] = React.useState(false);
+  const errorPath = getErrorFilePath(fileUrl);
+
+  const showNoErrorFileMessage = () => {
+    swal({
+      title: "",
+      text: t("No error file generated for this entry"),
+      icon: "info",
+      button: t("Close") || "Close",
+    });
+  };
+
+  const handleClick = async () => {
+    if (!errorPath) {
+      showNoErrorFileMessage();
+      return;
+    }
+
+    setChecking(true);
+    const exists = await checkFileExists(errorPath);
+    setChecking(false);
+
+    if (exists) {
+      const link = document.createElement("a");
+      link.href = errorPath;
+      link.target = "_self";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      showNoErrorFileMessage();
+    }
+  };
+
+  if (status === "Processing..." || status === "Processing..") {
+    return null;
+  }
+
+  return (
+    <button
+      className="btn btn-primary"
+      onClick={handleClick}
+      disabled={checking}
+    >
+      <FontAwesomeIcon className="mr-0" icon={faFileExcel} />
+    </button>
+  );
+}
 
 function GlobalFilter({
   preGlobalFilteredRows,
@@ -181,7 +270,18 @@ const Table = (props) => {
                 </a>
               );
             },
-          }
+          },
+          {
+            Header: "Error File",
+            accessor: "fileurl",
+            id: "errorfile",
+            Cell: ({ row, value }) => (
+              <ErrorFileCell
+                fileUrl={value}
+                status={row.original.status}
+              />
+            ),
+          },
         ],
     []
   );
