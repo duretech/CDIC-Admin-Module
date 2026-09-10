@@ -265,7 +265,7 @@ const Table = (props) => {
             ) : (
               <tr>
             <td colSpan={columns.length} style={{ textAlign: "center" }}>
-              No records found
+              {t("No records found")}
             </td>
           </tr>
             )}

@@ -139,7 +139,7 @@ const Table = (props) => {
           },
           {
             Header: 'Gender',
-            accessor: (row) => row.Gender ?? row.gender,
+            accessor: (row) => row.Gender ?? t(row.gender),
             id: 'Gender', // Required when accessor is a function
           },
           // {
@@ -268,7 +268,7 @@ const Table = (props) => {
         <span>
           {t("Page")} {" "}
           {/* <strong> */}
-          {pageIndex + 1} of {pageOptions.length}
+          {pageIndex + 1} {t("of")} {pageOptions.length}
           {/* </strong>{" "} */}
         </span>
         <span>
@@ -296,7 +296,7 @@ const Table = (props) => {
         >
           {[10, 50, 100].map((pageSize) => (
             <option key={pageSize} value={pageSize}>
-              Show {pageSize}
+              {t("Show")} {pageSize}
             </option>
           ))}
         </select>
@@ -344,7 +344,7 @@ const Table = (props) => {
             ) : (
               <tr>
                 <td colSpan={columns.length} style={{ textAlign: "center" }}>
-                  No records found
+                  {t("No records found")}
                 </td>
               </tr>
             )}
