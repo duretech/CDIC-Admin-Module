@@ -112,7 +112,7 @@ const Table = (props) => {
       },
       {
         Header: 'Status',
-        Cell: props => <span>{props?.row?.original?.userCredentials.disabled ? "Inactive" : "Active"}</span>
+        Cell: props => <span>{props?.row?.original?.userCredentials.disabled ? t("Inactive") : t("Active")}</span>
         ,
         accessor: 'Status',
       },
@@ -275,7 +275,7 @@ const Table = (props) => {
         (
           <tr>
             <td colSpan={columns.length} style={{ textAlign: "center" }}>
-              No records found
+              {t("No records found")}
             </td>
           </tr>
         )

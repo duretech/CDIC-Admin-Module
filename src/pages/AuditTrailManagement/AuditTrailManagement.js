@@ -317,7 +317,7 @@ const AuditTrailManagement = ({ props }) => {
                   }}
                   placeholder={t("Select Username or Enter UIC")}
                   isClearable
-                  formatCreateLabel={(val) => `Use UIC: "${val}"`}
+                  formatCreateLabel={(val) => `${t("Use UIC")}: "${val}"`}
                   styles={{
                     container: (base) => ({ ...base, width: "100%" }),
                     menu: (base) => ({ ...base, zIndex: 9999 }),
