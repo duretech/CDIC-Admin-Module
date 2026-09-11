@@ -209,7 +209,7 @@ const Table = (props) => {
             accessor: 'Activate',
           }
         ],
-      []
+      [t, i18n.language, props.dummyVariable]
     )
 
   const {
