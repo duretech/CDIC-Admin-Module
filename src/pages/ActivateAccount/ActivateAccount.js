@@ -8,8 +8,10 @@ import axios from "axios";
 import { decryptData } from "../../AesEnc"
 import swal from 'sweetalert';
 import { adminAccountEmail, adminAccountPassword } from "../../config/appConfig";
+import { useTranslation } from "react-i18next";
 
 function ActivateAccount() {
+  const { t, i18n } = useTranslation();
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     console.log(searchParams.get('email'))
@@ -48,7 +50,7 @@ function ActivateAccount() {
   // API call to activate
   const handleActivate = async () => {
     if (!email) {
-      setEmailError("Email is required.");
+      setEmailError(t("Email is required")+".");
       return;
     }
     instance.post('save/mfa/user/sendToken', {
@@ -97,19 +99,19 @@ function ActivateAccount() {
         res.data.status == "success"
       ) {
         swal({
-          title: "Token Validated!",
-          text: "Now setup a new password for your account.",
+          title: t("Token Validated")+"!",
+          text: t("Now setup a new password for your account")+".",
           icon: "success",
-          button: "Ok",
+          button: t("OK"),
         })
         navigate("/setuppassword");
       }
       else
         swal({
-          title: "Invalid Token!",
-          text: "Check if the entered token is correct.",
+          title: t("Invalid Token")+"!",
+          text: t("Check if the entered token is correct")+".",
           icon: "error",
-          button: "Ok",
+          button: t("OK"),
         })
     })
   };

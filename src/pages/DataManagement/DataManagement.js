@@ -58,16 +58,16 @@ const DataManagement = ({ props }) => {
 
   // For User Creation
   const userObjectSchema = Yup.object().shape({
-    firstname: Yup.string().required('First name is required'),
-    lastname: Yup.string().required('Last name is required'),
-    username: Yup.string().required('Username is required'),
-    email: Yup.string().email('Invalid email'),
-    mobile: Yup.string().min(10, 'Minimum length 10'),
+    firstname: Yup.string().required(t("First name is required")),
+    lastname: Yup.string().required(t("Last name is required")),
+    username: Yup.string().required(t("Username is required")),
+    email: Yup.string().email(t("Invalid email")),
+    mobile: Yup.string().min(10, t("Minimum length 10")),
 
-    role: Yup.string().required('Role is required'),
+    role: Yup.string().required(t("Role is required")),
     orgUnit: Yup.array(),
     password: Yup.string()
-      .required('Password is required')
+      .required(t("Password is required"))
       .matches(
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()])[a-zA-Z\d!@#$%^&*()]{8,}$/,
         'Password must contain at least 1 lowercase, 1 uppercase, 1 number, and 1 symbol character'
@@ -76,10 +76,10 @@ const DataManagement = ({ props }) => {
   });
 
   const userEditSchema = Yup.object().shape({
-    firstName: Yup.string().required('First name is required'),
-    surname: Yup.string().required('Last name is required'),
-    email: Yup.string().email('Invalid email'),
-    phoneNumber: Yup.string().min(10, 'Minimum length 10'),
+    firstName: Yup.string().required(t("First name is required")),
+    surname: Yup.string().required(t("Last name is required")),
+    email: Yup.string().email(t("Invalid email")),
+    phoneNumber: Yup.string().min(10, t("Minimum length 10")),
     status: Yup.boolean()
     // password: Yup.string().min(6, 'Minimum length 6 character').required('Password is required')
   });
@@ -229,9 +229,9 @@ const DataManagement = ({ props }) => {
 
     API.post(deactivateAPI, inputParams).then((res) => {
       swal({
-        title: "Client status has been set to inactive",
+        title: t("Client status has been set to inactive"),
         icon: "warning",
-        button: "Close",
+        button: t("Close"),
       })
       setLoading(false)
       if (!refreshTable) { setrefreshTable(true) }
@@ -253,9 +253,9 @@ const DataManagement = ({ props }) => {
 
     API.post(activateAPI, inputParams).then((res) => {
       swal({
-        title: "Client status has been set to activate",
+        title: t("Client status has been set to activate"),
         icon: "success",
-        button: "Close",
+        button: t("Close"),
       })
       setLoading(false)
       if (!refreshTable) { setrefreshTable(true) }

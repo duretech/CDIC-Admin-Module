@@ -97,7 +97,7 @@ const FacilityManagement = ({ props }) => {
       : [{ id: "scWe0JcnFNx", displayName: "South Africa" }]
   );
   const [countryOrg, setCountryOrg] = useState([
-    { displayName: t("Select Level 1") + " *", id: null },
+    { displayName: t("Select Level") + "1" + " *", id: null },
   ]);
   const [provinceOrg, setProvinceOrg] = useState([
     { displayName: "Select Province", id: null },
@@ -604,7 +604,7 @@ const FacilityManagement = ({ props }) => {
           // Add next level dynamically
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${("Select Level")} ${levelIndex + 2}`,
             options: children,
             children: true,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -613,7 +613,7 @@ const FacilityManagement = ({ props }) => {
         else {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${("Select Level")} ${levelIndex + 2}`,
             options: [],
             children: false,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -1090,7 +1090,7 @@ const FacilityManagement = ({ props }) => {
                                   </Col>
                                   <Col lg="12">
                                     <Form.Group >
-                                      <Form.Label className="label">Select Level 1 *</Form.Label>
+                                      <Form.Label className="label">{t("Select Level")} 1 *</Form.Label>
                                       <Field
                                         name="country"
                                       >
@@ -1133,7 +1133,7 @@ const FacilityManagement = ({ props }) => {
                                                   variant="success"
                                                   id="dropdown-basic"
                                                 >
-                                                  {selectedCountryObj ? selectedCountryObj.value : "Select Level 1"}
+                                                  {selectedCountryObj ? selectedCountryObj.value : t("Select Level")+ " 1"}
                                                 </Dropdown.Toggle>
 
                                                 <Dropdown.Menu
@@ -1224,7 +1224,7 @@ const FacilityManagement = ({ props }) => {
                                         {({ field, form }) => (
                                           <>
                                             {console.log("field::>>", field)}
-                                            <Form.Label className="label">Mark as facility?</Form.Label>
+                                            <Form.Label className="label">{t("Mark as facility")}?</Form.Label>
                                             <Form.Select
                                               className="form-input form-control force-white-bg"
                                               {...field}
@@ -1234,8 +1234,8 @@ const FacilityManagement = ({ props }) => {
                                                 form.setFieldValue("isFacility", e.target.value);
                                               }}
                                             >
-                                              <option value="Yes">Yes</option>
-                                              <option value="No">No</option>
+                                              <option value="Yes">{t("Yes")}</option>
+                                              <option value="No">{t("No")}</option>
                                             </Form.Select>
                                           </>
                                         )}
@@ -1616,7 +1616,7 @@ const FacilityManagement = ({ props }) => {
                                         {({ field, form }) => (
                                           <>
                                             {console.log("field::>>", field)}
-                                            <Form.Label className="label">Mark as facility?</Form.Label>
+                                            <Form.Label className="label">{t("Mark as facility")}?</Form.Label>
                                             <Form.Select
                                               className="form-input form-control force-white-bg"
                                               {...field}
@@ -1626,8 +1626,8 @@ const FacilityManagement = ({ props }) => {
                                                 form.setFieldValue("isFacility", e.target.value);
                                               }}
                                             >
-                                              <option value="Yes">Yes</option>
-                                              <option value="No">No</option>
+                                              <option value="Yes">{t("Yes")}</option>
+                                              <option value="No">{t("No")}</option>
                                             </Form.Select>
                                           </>
                                         )}

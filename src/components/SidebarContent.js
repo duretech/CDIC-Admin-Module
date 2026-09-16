@@ -108,14 +108,14 @@ export default function SidebarContent(props) {
      if (periodType === "Date Range") {
       if (!fromDate || !toDate) {
         await swal({
-          title: "Date Required",
+          title: t("Date Required"),
           text: !fromDate && !toDate
-            ? "Please select both From Date and To Date."
+            ? t("Please select both From Date and To Date.")
             : !fromDate
-            ? "Please select From Date."
-            : "Please select To Date.",
+            ? t("Please select From Date.")
+            : t("Please select To Date."),
           icon: "warning",
-          button: "OK",
+          button: t("OK"),
         });
         return;
       }
@@ -124,7 +124,7 @@ export default function SidebarContent(props) {
     console.log(currentPeriod, periodName, periodType, currentOrg);
     props.applyFilter(currentPeriod, periodName, periodType, currentOrg);
 
-    toast.success("Filters applied successfully!");
+    toast.success(t("Filters applied successfully!"));
     
   };
 
@@ -146,7 +146,7 @@ export default function SidebarContent(props) {
         if (children.length > 0) {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${t("Select Level")} ${levelIndex + 2}`,
             options: children,
             children: true,
             selected:
@@ -157,7 +157,7 @@ export default function SidebarContent(props) {
         } else {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${t("Select Level")} ${levelIndex + 2}`,
             options: [],
             children: false,
             selected:
@@ -216,7 +216,7 @@ export default function SidebarContent(props) {
     setUpdate(Math.random());
 
     props.resetFilter();
-    toast.success("Filters reset successfully!");
+    toast.success(t("Filters reset successfully!"));
   };
 
   const selectCountryValue = (orgID, orgName) => {
@@ -303,10 +303,10 @@ export default function SidebarContent(props) {
     // Validate: toDate must be after fromDate
     if (fromDate && to < fromDate) {
       swal({
-        title: "Invalid Date",
-        text: "To Date must be after From Date.",
+        title: t("Invalid Date"),
+        text: t("To Date must be after From Date."),
         icon: "warning",
-        button: "OK",
+        button: t("OK"),
       });
       return;
     }
@@ -419,7 +419,7 @@ export default function SidebarContent(props) {
           <Form>
             <Form.Group>
               <Form.Label className="sidebar-header whiteColor">
-                From Date
+                {t("From Date")}
               </Form.Label>
               <Form.Control
                 type="date"
@@ -430,7 +430,7 @@ export default function SidebarContent(props) {
             </Form.Group>
             <Form.Group className="mt-2">
               <Form.Label className="sidebar-header whiteColor">
-                To Date
+                {t("To Date")}
               </Form.Label>
               <Form.Control
                 type="date"
@@ -449,7 +449,7 @@ export default function SidebarContent(props) {
             {/* Show warning if incomplete */}
             {(fromDate && !toDate) || (!fromDate && toDate) ? (
               <p className="mt-2" style={{ color: "#ffcc00", fontSize: "12px" }}>
-                ⚠ Please select both From Date and To Date.
+                ⚠ {t("Please select both From Date and To Date.")}
               </p>
             ) : null}
           </Form>
@@ -516,7 +516,7 @@ export default function SidebarContent(props) {
           <div>
             <Form>
               <Form.Group controlId="formOrg">
-                <Form.Label className="label">Organisation</Form.Label>
+                <Form.Label className="label">{t("Organisation")}</Form.Label>
                 <div className="sidebardropdown organisationDiv">
                   <Dropdown className="dropdownset m-0">
                     <Dropdown.Toggle className="dropdownset">
@@ -584,13 +584,13 @@ export default function SidebarContent(props) {
             cursor: periodType === "Date Range" && (!fromDate || !toDate) ? "not-allowed" : "pointer"
           }}
         >
-          Apply
+          {t("Apply")}
         </button>
         <button
           className="btn btn-primary resetfilterbtn ml-2"
           onClick={() => resetFilter()}
         >
-          Reset
+          {t("Reset")}
         </button>
       </div>
     </div>
