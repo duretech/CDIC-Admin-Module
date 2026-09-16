@@ -108,19 +108,19 @@ const Header = ({ onSuccess }) => {
 
       if (res.status == 200 || res.status == 202) {
         swal({
-          title: "Password Changed!",
-          text: 'You can now login with your new password',
+          title: t("Password Changed")+"!",
+          text: t("You can now login with your new password"),
           icon: "success",
-          button: "Close",
+          button: t("Close"),
         })
         setLoading(false)
       }
       else {
         swal({
-          title: "Reset password",
+          title: t("Reset password"),
           text: res.data.message,
           icon: "error",
-          button: "Close",
+          button: t("Close"),
         });
         setLoading(false)
       }
@@ -486,7 +486,7 @@ const Header = ({ onSuccess }) => {
                 <Form>
                   {/* Existing Password Field */}
                   <Form.Group className="mb-3">
-                    <Form.Label>Existing Password *</Form.Label>
+                    <Form.Label>{t("Existing Password")} *</Form.Label>
                     <InputGroup>
                       <Form.Control
                         type={showExistingPassword ? "text" : "password"}
@@ -507,11 +507,11 @@ const Header = ({ onSuccess }) => {
 
                   {/* New Password Field */}
                   <Form.Group className="mb-3">
-                    <Form.Label>New Password *</Form.Label>
+                    <Form.Label>{t("New Password")} *</Form.Label>
                     <InputGroup>
                       <Form.Control
                         type={showNewPassword ? "text" : "password"}
-                        placeholder="Enter New Password"
+                        placeholder={t("Enter New Password")}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         required

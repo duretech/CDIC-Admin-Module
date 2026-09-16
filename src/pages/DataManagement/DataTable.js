@@ -357,14 +357,14 @@ const Table = (props) => {
           <Modal.Title style={{ background: "none" }}>Confirm Deactivation</Modal.Title>
         </Modal.Header>
         <Modal.Body style={{ padding: "20px", color: "#000", background: "none" }}>
-          Are you sure you want to deactivate this user?
+          {t("Are you sure you want to deactivate this user?")}
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={handleCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="danger" className="btn btn-danger" onClick={() => handleConfirmDeactivate(selectedUser)}>
-            Deactivate
+            {t("Deactivate")}
           </Button>
         </Modal.Footer>
       </Modal>

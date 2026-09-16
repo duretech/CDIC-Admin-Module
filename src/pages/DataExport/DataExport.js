@@ -367,7 +367,7 @@ function DataExport() {
                 education: newChangedPassword
                 };
                 sessionStorage.setItem("userData", JSON.stringify(updatedUserData));
-                    swal("Success", "Password Changed Successfully", "success");
+                    swal("Success", t("Password Changed Successfully"), "success");
                     setShowChangePasswordModal(false);
                     setExistingPassword("");
                     setNewChangedPassword("");
@@ -418,7 +418,7 @@ const handleCloseSetPasswordModal = () => {
                                 type={showNewEPassword ? "text" : "password"}
                                 value={existingPassword}
                                 onChange={(e) => setExistingPassword(e.target.value)}
-                                placeholder="Existing Password"
+                                placeholder={t("Existing Password")}
                                 />
                                  <FontAwesomeIcon
                                     icon={showNewEPassword ? faEye : faEyeSlash}
@@ -442,9 +442,9 @@ const handleCloseSetPasswordModal = () => {
                                     type={showNewPassword ? "text" : "password"}
                                     value={newChangedPassword}
                                     onChange={(e) => setNewChangedPassword(e.target.value)}
-                                    placeholder="New Password"
+                                    placeholder={t("New Password")}
                                     pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
-                                    title="Password must be at least 8 characters long and include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character"
+                                    title={t("Password must be at least 8 characters long and include at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character")}
                                     required
                                 />
                                 <FontAwesomeIcon

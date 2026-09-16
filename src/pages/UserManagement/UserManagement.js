@@ -139,7 +139,7 @@ const UserManagement = ({ props }) => {
           // Add next level dynamically
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${t("Select Level")} ${levelIndex + 2}`,
             options: children,
             children: true,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -148,7 +148,7 @@ const UserManagement = ({ props }) => {
         else {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
-            displayName: `Select Level ${levelIndex + 2}`,
+            displayName: `${t("Select Level")} ${levelIndex + 2}`,
             options: [],
             children: false,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -162,18 +162,18 @@ const UserManagement = ({ props }) => {
 
   // For User Creation
   const userObjectSchema = Yup.object().shape({
-    firstname: Yup.string().required("First name is required")
+    firstname: Yup.string().required(t("First name is required"))
       .matches(
         /^[A-Za-z]+([ '-][A-Za-z]+)*$/,
         "Cannot contain number or special symbols"
       ),
-    lastname: Yup.string().required("Last name is required")
+    lastname: Yup.string().required(t("Last name is required"))
       .matches(
         /^[A-Za-z]+([ '-][A-Za-z]+)*$/,
         "Cannot contain number or special symbols"
       ),
     username: Yup.string()
-      .required("Username is required")
+      .required(t("Username is required"))
       .test(
       "username-email-if-superuser",
       "Username must be a valid email address for Superuser role",
@@ -192,7 +192,7 @@ const UserManagement = ({ props }) => {
         return true; // No restriction for other roles
       }
     ),
-    email: Yup.string().required("Email is required").email("Invalid email"),
+    email: Yup.string().required(t("Email is required")).email(t("Invalid email")),
     mobile: Yup.string()
       .min(10, "Minimum length 10")
       .max(15, "Maximum length 15"),
@@ -203,25 +203,25 @@ const UserManagement = ({ props }) => {
 
     // role: Yup.string().required("Role is required"),
     role: Yup.string()
-      .notOneOf(["--Select--"], "Role is required") // Ensure the placeholder is not selected
-      .required("Role is required"),
+      .notOneOf(["--Select--"], t("Role is required")) // Ensure the placeholder is not selected
+      .required(t("Role is required")),
     orgUnit: Yup.array(),
     password: Yup.string()
-      .required("Password is required")
+      .required(t("Password is required"))
       .matches(
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()])[a-zA-Z\d!@#$%^&*()]{8,}$/,
         "Password must contain at least 1 lowercase, 1 uppercase, 1 number, and 1 symbol character"
       ),
-      organisation: Yup.string().required("Organisation is required"),
+      organisation: Yup.string().required(t("Organisation is required")),
   });
 
   const userEditSchema = Yup.object().shape({
-    firstName: Yup.string().required("First name is required"),
-    surname: Yup.string().required("Last name is required"),
-    email: Yup.string().email("Invalid email"),
-    phoneNumber: Yup.string().min(10, "Minimum length 10"),
+    firstName: Yup.string().required(t("First name is required")),
+    surname: Yup.string().required(t("Last name is required")),
+    email: Yup.string().email(t("Invalid email")),
+    phoneNumber: Yup.string().min(10, t("Minimum length 10")),
     status: Yup.boolean(),
-    disabled: Yup.string().required("Status is required"),
+    disabled: Yup.string().required(t("Status is required")),
 
     // password: Yup.string().min(6, 'Minimum length 6 character').required('Password is required')
   });
