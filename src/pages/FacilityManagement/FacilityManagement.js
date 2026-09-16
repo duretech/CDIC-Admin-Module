@@ -605,6 +605,7 @@ const FacilityManagement = ({ props }) => {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
             displayName: `${("Select Level")} ${levelIndex + 2}`,
+            levelNumber: levelIndex + 2,
             options: children,
             children: true,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -614,6 +615,7 @@ const FacilityManagement = ({ props }) => {
           newLevels.push({
             id: `level_${levelIndex + 1}`,
             displayName: `${("Select Level")} ${levelIndex + 2}`,
+            levelNumber: levelIndex + 2,
             options: [],
             children: false,
             selected: orgName == "" ? { displayName: "Select", id: orgID } : { displayName: orgName, id: orgID },
@@ -1167,7 +1169,7 @@ const FacilityManagement = ({ props }) => {
                                     level.children == true ?
                                       <Col lg="12">
                                         <Form.Group controlId="formBasicState">
-                                          <Form.Label className="label">{level.displayName}</Form.Label>
+                                          <Form.Label className="label">{`${t("Select Level")} ${level.levelNumber}`}</Form.Label>
                                           {/* <Select
                                             className="multiselect-dropdown"
                                             options={level.options.map((org) => ({
@@ -1198,7 +1200,7 @@ const FacilityManagement = ({ props }) => {
                                               id="dropdown-basic"
                                             >
                                               {console.log("levelss::>>", level, level.selected, index, level.id, levels)}
-                                              {levels[index + 1] ? levels[index + 1].selected.displayName : level.displayName}
+                                              {levels[index + 1] ? levels[index + 1].selected.displayName : t("Select Level")+" "+level.levelNumber}
                                             </Dropdown.Toggle>
 
                                             <Dropdown.Menu
