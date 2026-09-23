@@ -55,7 +55,7 @@ const Header = ({ onSuccess }) => {
     medications: ["Paracetamol 500mg - Twice daily", "Vitamin C 500mg - Once daily"],
     doctorName: "Dr. Smith",
   };
-  const isDataManagementActive = ["/datamanagement", "/dataexport", "/upload", "/uploadlogs"].includes(location.pathname);
+  const isDataManagementActive = ["/datamanagement", "/dataexport", "/upload", "/uploadlogs", "/erroranalytics"].includes(location.pathname);
   const isOrgManagementActive = ["/facilitymanagement", "/organisationdetails", "/organisation"].includes(location.pathname);
   const isTranslationsActive = ["/translations", "/applabels"].includes(location.pathname);
 
@@ -319,6 +319,9 @@ const Header = ({ onSuccess }) => {
                     </li>
                     <li className={`sub-item ${location.pathname === "/uploadlogs" ? "active" : ""}`}>
                       <Link to="/uploadlogs">{t("Data Upload Logs")}</Link>
+                    </li>
+                    <li className={`sub-item ${location.pathname === "/erroranalytics" ? "active" : ""}`}>
+                      <Link to="/erroranalytics">{t("Error Analytics")}</Link>
                     </li>
                   </ul>
                 </div>
