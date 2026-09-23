@@ -11,6 +11,7 @@ const AdherenceCalendar = React.lazy(() => import("../pages/AdherenceCalendar/Ad
 const Alerts = React.lazy(() => import("../pages/Alerts/Alerts"));
 const Upload = React.lazy(() => import("../pages/Upload/Upload"));
 const UploadLogs = React.lazy(() => import("../pages/UploadLogs/UploadLogs"));
+const ErrorAnalytics = React.lazy(() => import("../pages/ErrorAnalytics/ErrorAnalytics"));
 
 const UserManagement = React.lazy(() => import("../pages/UserManagement/UserManagement"));
 const FacilityManagement = React.lazy(() => import("../pages/FacilityManagement/FacilityManagement"));
@@ -83,6 +84,10 @@ const routes = [
   {
     path:"/uploadlogs",
     component:UploadLogs
+  },
+  {
+    path: "/erroranalytics",
+    component: ErrorAnalytics,
   },
   {
     path:"/variabledownload",
