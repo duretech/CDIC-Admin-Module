@@ -8,10 +8,10 @@ import axios from "axios";
 import { decryptData } from "../../AesEnc"
 import swal from 'sweetalert';
 import { adminAccountEmail, adminAccountPassword } from "../../config/appConfig";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 function ActivateAccount() {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     console.log(searchParams.get('email'))

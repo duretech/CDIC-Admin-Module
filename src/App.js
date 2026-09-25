@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 //import logo from "./logo.svg";
 import "./App.css";
@@ -11,7 +11,8 @@ import DashboardRoutes from "./router/DashboardRoutes";
 import Protected from "./router/Protected";
 import { ToastContainer } from "react-toastify";
 import { withTranslation } from 'react-i18next';
-import './i18n';
+import { applyTranslations } from "./i18n";
+import { getAppTranslations } from "./services";
 
 const loading = <div className="loading"></div>;
 
@@ -27,6 +28,19 @@ const App = () => {
   const updateLogOutStatus = () => {
     setLoggedIn(false);
   };
+
+  useEffect(() => {
+    if (!sessionStorage.getItem("Admin_Authorization")) return;
+    getAppTranslations()
+      .then((res) => {
+        if (res && res.data) {
+          applyTranslations(res.data);
+        }
+      })
+      .catch((error) => {
+        console.error("Unable to refresh translations", error);
+      });
+  }, []);
 
   //console.log(indexRoutes);
 

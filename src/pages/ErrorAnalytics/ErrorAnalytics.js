@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Breadcrumb, Container } from "react-bootstrap";
-import { useTranslation } from "react-i18next";
+//import { useTranslation } from "react-i18next";
 import Select from "react-select";
 import html2canvas from "html2canvas";
 import swal from "sweetalert";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import API from "../../services";
 import "./ErrorAnalytics.css";
 
@@ -205,7 +206,7 @@ const BarList = ({ items, getTitle, getSub, emptyText, colored = false }) => {
 };
 
 const ErrorAnalytics = () => {
-  const { t } = useTranslation();
+  const { t } = useCaseInsensitiveTranslation();
   const userData = useMemo(() => getUserData(), []);
   const programUid = userData.programuid;
   const defaultOrgUnits = useMemo(

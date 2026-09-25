@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as d3 from "d3";
 import { Card, Col, Form, Row } from "react-bootstrap";
 import API, { multipartPostCall } from "../../services";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import Moment from "react-moment";
 import Sidebar from "react-sidebar";
 import SidebarContent from "../../components/SidebarContent";
@@ -23,7 +23,7 @@ import { isArray } from "underscore";
 
 
 function DataExport() {
-    const { t, i18n } = useTranslation();
+    const { t, i18n } = useCaseInsensitiveTranslation();
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -150,12 +150,12 @@ function DataExport() {
         // Check for 'education' key and if it's empty or undefined/null
         if (!userData.education || userData.education === "") {
             swal({
-            title: "Password Is Missing",
-            text: "Please set password for excel",
+            title: t("Password Is Missing"),
+            text: t("Please set password for excel"),
             icon: "warning",
             buttons: {
                 confirm: {
-                    text: "OK",
+                    text: t("OK"),
                     value: true,
                     visible: true,
                     className: "",
@@ -202,9 +202,9 @@ function DataExport() {
             }else{
                 swal({
                     title: "",
-                    text: res?.data?.queryStatus ? res?.data?.queryStatus : "No data!",
+                    text: res?.data?.queryStatus ? t(res?.data?.queryStatus) : t("No data!"),
                     icon: "warning",
-                    button: "Close",
+                    button: t("Close"),
                 });
             }
         });
@@ -227,9 +227,9 @@ function DataExport() {
             });
         swal({
             title: "",
-            text: "File sent for processing, Please check data upload logs",
+            text: ("File sent for processing, Please check data upload logs"),
             icon: "success",
-            button: "Close",
+            button: t("Close"),
         });
     };
 
@@ -277,12 +277,12 @@ function DataExport() {
 
             const handleSubmitPassword = async () => {
             if (!newPassword || !confirmPassword) {
-                swal("Error", "Please fill both fields", "error");
+                swal(t("Error"), t("Please fill both fields"), "error");
                 return;
             }
 
             if (newPassword !== confirmPassword) {
-                swal("Mismatch", "Passwords do not match", "error");
+                swal(t("Mismatch"), t("Passwords do not match"), "error");
                 return;
             }
 
@@ -291,8 +291,8 @@ function DataExport() {
 
     if (!passwordPattern.test(confirmPassword)) {
         swal(
-            "Invalid Password",
-            "Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.",
+            t("Invalid Password"),
+            t("Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character."),
             "error"
         );
         return;
@@ -314,16 +314,16 @@ function DataExport() {
                 education: newPassword
                 };
                 sessionStorage.setItem("userData", JSON.stringify(updatedUserData));
-                    swal("Success", "Password has been set", "success");
+                    swal(t("Success"), t("Password has been set"), "success");
                     setShowPasswordModal(false);
                     setNewPassword("");
                     setConfirmPassword("");
                 } else {
-                    swal("Error", response?.data?.message || "Failed to set password", "error");
+                    swal(t("Error"), t(response?.data?.message) || t("Failed to set password"), "error");
                 }
             } catch (error) {
                 console.error("Password update error:", error);
-                swal("Error", "Something went wrong while updating password", "error");
+                swal(t("Error"), t("Something went wrong while updating password"), "error");
             }
         };
 
@@ -332,11 +332,11 @@ function DataExport() {
             const userData = JSON.parse(sessionStorage.getItem("userData"));
           
     if (!existingPassword || !newChangedPassword) {
-        swal("Error", "Both fields are required", "error");
+        swal(t("Error"), t("Both fields are required"), "error");
         return;
     }
     if (existingPassword !== userData.education) {
-    swal("Error", "Existing password does not match", "error");
+    swal(t("Error"), t("Existing password does not match"), "error");
     return;
     }
 
@@ -345,8 +345,8 @@ function DataExport() {
         
       if (!passwordPattern.test(newChangedPassword)) {
         swal(
-            "Invalid Password",
-            "Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.",
+            t("Invalid Password"),
+            t("Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character."),
             "error"
         );
         return;
@@ -372,11 +372,11 @@ function DataExport() {
                     setExistingPassword("");
                     setNewChangedPassword("");
                 } else {
-                    swal("Error", response?.data?.message || "Failed to change password", "error");
+                    swal(t("Error"), t(response?.data?.message) || t("Failed to change password"), "error");
                 }
             } catch (error) {
                 console.error("Password update error:", error);
-                swal("Error", "Something went wrong while updating password", "error");
+                swal(t("Error"), t("Something went wrong while updating password"), "error");
             }
 
    
@@ -488,7 +488,7 @@ const handleCloseSetPasswordModal = () => {
                                 type={showPassword ? "text" : "password"}
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
-                                placeholder="Enter Password"
+                                placeholder={t("Enter Password")}
                                     
                             />
                             <FontAwesomeIcon
@@ -514,7 +514,7 @@ const handleCloseSetPasswordModal = () => {
                                 type={showCPassword ? "text" : "password"}
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
-                                placeholder="Confirm Password"
+                                placeholder={t("Confirm Password")}
                             />
                             <FontAwesomeIcon
                                 icon={showCPassword ? faEye : faEyeSlash}
@@ -569,7 +569,7 @@ const handleCloseSetPasswordModal = () => {
                 //dragToggleDistance="30"
                 transitions={true}
             >
-                <b>Main content</b>
+                <b>{t("Main content")}</b>
             </Sidebar>
             <div className="mainContainer">
                 <div className="headerfixedcontainer subnavheaderfixedcontainer">
@@ -696,7 +696,7 @@ const handleCloseSetPasswordModal = () => {
                     </Card>
                 </div>
                 <footer className="footer">
-                    <p>Powered By</p>
+                    <p>{t("Powered By")}</p>
                     <img
                         src={require("../../assets/images/durelogowhite.png")}
                         alt="gallary"

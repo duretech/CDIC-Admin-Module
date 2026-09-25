@@ -4,7 +4,7 @@ import { useTable, usePagination, useGlobalFilter, useAsyncDebounce } from 'reac
 import Form from 'react-bootstrap/Form';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPencil } from '@fortawesome/free-solid-svg-icons';
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 function GlobalFilter({
   preGlobalFilteredRows,
@@ -13,7 +13,7 @@ function GlobalFilter({
 }) {
   const count = preGlobalFilteredRows.length;
   const [value, setValue] = React.useState(globalFilter);
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const onChange = useAsyncDebounce((value) => {
     setGlobalFilter(value || undefined);
   });
@@ -65,7 +65,7 @@ function GlobalFilter({
 
 const Table = (props) => {
   // console.log(props)
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const data = React.useMemo(
     () => props.userData,

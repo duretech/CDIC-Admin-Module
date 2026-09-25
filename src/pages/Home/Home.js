@@ -36,12 +36,12 @@ import {
   appProgramID,
   mapIndicatorsList,
 } from "../../config/appConfig";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 
 // import {getData} from '../../services/urls';
 const Home = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [loading, setLoading] = useState(false);
   const [loadingMap, setLoadingMap] = useState(false);
   const [loadingChart, setLoadingChart] = useState(false);

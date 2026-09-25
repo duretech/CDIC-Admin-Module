@@ -1,3 +1,4 @@
+// ...existing code...
 import React, { useState, useEffect, useRef } from "react";
 import { connect, useSelector, useDispatch } from "react-redux";
 import API from "../../services";
@@ -15,7 +16,7 @@ import {
   Card,
   Dropdown,
 } from "react-bootstrap";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import Loader from "../../components/loaders/loader";
 import SidebarContent from "../../components/SidebarContent";
 import Table from "./DataTable";
@@ -39,7 +40,7 @@ const UserManagement = ({ props }) => {
   const formRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState(appFilter);
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [modalHeader, setModalHeader] = useState();
   const [modalContent, setModalContent] = useState();
@@ -110,6 +111,15 @@ const UserManagement = ({ props }) => {
     // setSelectedOrg(selectedNodes)
   };
 
+  useEffect(() => {
+    const forms = [formRef.current];
+    forms.forEach((form) => {
+      if (form?.errors && Object.keys(form.errors).length) {
+        form.validateForm();
+      }
+    });
+  }, [i18n.language])
+
   //Organisation Levels
   const [levels, setLevels] = useState([
     // { id: "root", displayName: "Select Organisation", options: [], selected: null }
@@ -162,21 +172,21 @@ const UserManagement = ({ props }) => {
 
   // For User Creation
   const userObjectSchema = Yup.object().shape({
-    firstname: Yup.string().required(t("First name is required"))
+    firstname: Yup.string().required(() => t("First name is required"))
       .matches(
         /^[A-Za-z]+([ '-][A-Za-z]+)*$/,
-        "Cannot contain number or special symbols"
+        t("Cannot contain number or special symbols")
       ),
-    lastname: Yup.string().required(t("Last name is required"))
+    lastname: Yup.string().required(() => t("Last name is required"))
       .matches(
         /^[A-Za-z]+([ '-][A-Za-z]+)*$/,
-        "Cannot contain number or special symbols"
+        () => t("Cannot contain number or special symbols")
       ),
     username: Yup.string()
-      .required(t("Username is required"))
+      .required(() => t("Username is required"))
       .test(
       "username-email-if-superuser",
-      "Username must be a valid email address for Superuser role",
+      () => t("Username must be a valid email address for Superuser role"),
       function (value) {
         const { role } = this.parent;
 
@@ -192,10 +202,10 @@ const UserManagement = ({ props }) => {
         return true; // No restriction for other roles
       }
     ),
-    email: Yup.string().required(t("Email is required")).email(t("Invalid email")),
+    email: Yup.string().required(() => t("Email is required")).email(() => t("Invalid email")),
     mobile: Yup.string()
-      .min(10, "Minimum length 10")
-      .max(15, "Maximum length 15"),
+      .min(10, () => t("Minimum length 10"))
+      .max(15, () => t("Maximum length 15")),
     // .matches(
     //   /^(\+91[\s-]?)?[6-9]\d{9}$/,
     //   "Invalid input"
@@ -203,25 +213,25 @@ const UserManagement = ({ props }) => {
 
     // role: Yup.string().required("Role is required"),
     role: Yup.string()
-      .notOneOf(["--Select--"], t("Role is required")) // Ensure the placeholder is not selected
-      .required(t("Role is required")),
+      .notOneOf(["--Select--"], () => t("Role is required")) // Ensure the placeholder is not selected
+      .required(() => t("Role is required")),
     orgUnit: Yup.array(),
     password: Yup.string()
-      .required(t("Password is required"))
+      .required(() => t("Password is required"))
       .matches(
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()])[a-zA-Z\d!@#$%^&*()]{8,}$/,
-        "Password must contain at least 1 lowercase, 1 uppercase, 1 number, and 1 symbol character"
+        () => t("Password must contain at least 1 lowercase, 1 uppercase, 1 number, and 1 symbol character")
       ),
-      organisation: Yup.string().required(t("Organisation is required")),
+      organisation: Yup.string().required(() => t("Organisation is required")),
   });
 
   const userEditSchema = Yup.object().shape({
-    firstName: Yup.string().required(t("First name is required")),
-    surname: Yup.string().required(t("Last name is required")),
-    email: Yup.string().email(t("Invalid email")),
-    phoneNumber: Yup.string().min(10, t("Minimum length 10")),
+    firstName: Yup.string().required(() => t("First name is required")),
+    surname: Yup.string().required(() => t("Last name is required")),
+    email: Yup.string().email(() => t("Invalid email")),
+    phoneNumber: Yup.string().min(10, () => t("Minimum length 10")),
     status: Yup.boolean(),
-    disabled: Yup.string().required(t("Status is required")),
+    disabled: Yup.string().required(() => t("Status is required")),
 
     // password: Yup.string().min(6, 'Minimum length 6 character').required('Password is required')
   });
@@ -672,7 +682,7 @@ const resetOrganisation = () => {
         //dragToggleDistance="30"
         transitions={true}
       >
-        <b>Main content</b>
+        <b>{t("Main content")}</b>
       </Sidebar> */}
       <div className="mainContainer">
         <Loader isLoading={loading} />
@@ -735,7 +745,7 @@ const resetOrganisation = () => {
                         setUserEditVariable(false);
                       }}
                       type="button"
-                      title="Add User"
+                      title={t("Add User")}
                       className="btn btn-primary mt-2 mb-2 "
                     >
                       {" "}
@@ -847,12 +857,12 @@ const resetOrganisation = () => {
                                   // console.log(res)
                                   let elem = document.createElement("div");
                                   if (res.data.status == "OK") {
-                                    elem.innerHTML = "User created sucessfully.";
+                                    elem.innerHTML = t("User created sucessfully.");
                                     swal({
-                                      title: "Success",
+                                      title: t("Success"),
                                       content: elem,
                                       icon: "success",
-                                      button: "Close",
+                                      button: t("Close"),
                                     }).then(function () {
                                       if (JSON.parse(sessionStorage.getItem("userData"))?.mfaFlag) {
                                         API.post('save/mfa/user/send/token', { "username": values.username }).then(res => {
@@ -869,12 +879,12 @@ const resetOrganisation = () => {
                                     });
                                   } else {
                                     elem.innerHTML =
-                                      res.data.typeReports[0].objectReports[0].errorReports[0].message;
+                                      t(res.data.typeReports[0].objectReports[0].errorReports[0].message);
                                     swal({
-                                      title: "Error",
+                                      title: t("Error"),
                                       content: elem,
                                       icon: "error",
-                                      button: "Close",
+                                      button: t("Close"),
                                     });
                                   }
                                 })
@@ -885,12 +895,12 @@ const resetOrganisation = () => {
                             } else {
                               let elem = document.createElement("div");
                               elem.innerHTML =
-                                "Username / Email already exist in the system.";
+                                t("Username / Email already exist in the system.");
                               swal({
-                                title: "Error",
+                                title: t("Error"),
                                 content: elem,
                                 icon: "error",
-                                button: "Close",
+                                button: t("Close"),
                               });
                             }
                           });
@@ -899,12 +909,12 @@ const resetOrganisation = () => {
                           console.log("Error fetching user group:", error);
                           // If user group search fails, show error
                           let elem = document.createElement("div");
-                          elem.innerHTML = "Error fetching user group. Please try again.";
+                          elem.innerHTML = t("Error fetching user group. Please try again.");
                           swal({
-                            title: "Error",
+                            title: t("Error"),
                             content: elem,
                             icon: "error",
-                            button: "Close",
+                            button: t("Close"),
                           });
                         });
                     }}
@@ -1128,11 +1138,11 @@ const resetOrganisation = () => {
                             </Form.Group>
 
                             <Form.Group controlId="formOrg">
-                              <Form.Label className="label">Organisation *</Form.Label>
+                              <Form.Label className="label">{t("Organisation")} *</Form.Label>
                               <div className="sidebardropdown organisationDiv">
                                 <Dropdown className="dropdownset m-0">
                                   <Dropdown.Toggle className="dropdownset">
-                                    {countryOrg[0].displayName ? t(countryOrg[0].displayName) : "Select Country"}
+                                    {countryOrg[0].displayName ? t(countryOrg[0].displayName) : t("Select Country")}
                                   </Dropdown.Toggle>
 
                                   <Dropdown.Menu>
@@ -1151,8 +1161,7 @@ const resetOrganisation = () => {
                                   level.children == true ?
                                     <Dropdown key={level.id} className="dropdownset m-0">
                                       <Dropdown.Toggle className="dropdownset">
-                                        {console.log("levelss::>>", level, level.selected, index, level.id, levels)}
-                                        {levels[index + 1] ? levels[index + 1].selected.displayName : level.displayName}
+                                        {levels[index + 1] ? t(levels[index + 1].selected.displayName) : t(level.displayName)}
                                       </Dropdown.Toggle>
 
                                       <Dropdown.Menu>
@@ -1191,10 +1200,10 @@ const resetOrganisation = () => {
                       //console.log(values, "values")
                       if(values.disabled === ""){
                         swal({
-                              title: "Please select the Status",
+                              title: t("Please select the Status"),
                               //content: "Please select the Status",
                               icon: "warning",
-                              button: "Close",
+                              button: t("Close"),
                             })
                         return;
                       }
@@ -1212,12 +1221,12 @@ const resetOrganisation = () => {
                         .then((res) => {
                           let elem = document.createElement("div");
                           if (res.data.status == "OK") {
-                            elem.innerHTML = "User updated sucessfully.";
+                            elem.innerHTML = t("User updated sucessfully.");
                             swal({
-                              title: "Success",
+                              title: t("Success"),
                               content: elem,
                               icon: "success",
-                              button: "Close",
+                              button: t("Close"),
                             }).then(function () {
                               getUserList();
                               resetOrganisation();          // ✅ reset org
@@ -1228,10 +1237,10 @@ const resetOrganisation = () => {
                             elem.innerHTML =
                               res.data.typeReports[0].objectReports[0].errorReports[0].message;
                             swal({
-                              title: "Error",
+                              title: t("Error"),
                               content: elem,
                               icon: "error",
-                              button: "Close",
+                              button: t("Close"),
                             });
                           }
                         })
@@ -1403,7 +1412,7 @@ const resetOrganisation = () => {
                                   {({ field, meta }) => (
                                     <>
                                     {console.log("field ",field.value,field,userCheck)}
-                                      <Form.Label className="label">Status *</Form.Label>
+                                      <Form.Label className="label">{t("Status")} *</Form.Label>
                                       <div className="formgroup">
                                         <span className="formInput">
                                           {/* <select className="form-control" {...field} value={!field.value ? "activate" : "deactivate" }> */}
@@ -1416,9 +1425,9 @@ const resetOrganisation = () => {
                                                 : field.value === false || field.value === "activate" ? "activate" : ""
                                             }
                                           >
-                                            <option value="">--Select--</option>
-                                            <option value="activate">Active</option>
-                                            <option value="deactivate">Inactive</option>
+                                            <option value="">{`--${t("Select")}--`}</option>
+                                            <option value="activate">{t("Active")}</option>
+                                            <option value="deactivate">{t("Inactive")}</option>
                                           </select>
                                         </span>
                                       </div>
@@ -1461,7 +1470,7 @@ const resetOrganisation = () => {
                     <tbody>
                       <tr>
                         <td>
-                          <b>Loading...</b>
+                          <b>{t("Loading...")}</b>
                         </td>
                       </tr>
                     </tbody>
@@ -1472,10 +1481,10 @@ const resetOrganisation = () => {
           </div>
         </div>
         <footer className="footer">
-          <p>Powered By</p>
+          <p>{t("Powered By")}</p>
           <img
             src={require("../../assets/images/durelogowhite.png")}
-            alt="gallery"
+            alt={t("Dure Logo")}
             className="ml-2"
           />
         </footer>
@@ -1489,3 +1498,4 @@ const mapStateToProps = ({ storeState }) => {
 };
 
 export default connect(mapStateToProps, null)(UserManagement);
+// ...existing code...

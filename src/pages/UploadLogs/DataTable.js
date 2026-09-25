@@ -13,7 +13,7 @@ import {
   faUserCheck,
   faFileExcel,
 } from "@fortawesome/free-solid-svg-icons";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import swal from "sweetalert";
 
 const getErrorFilePath = (fileUrl) => {
@@ -53,7 +53,7 @@ const checkFileExists = async (path) => {
 };
 
 function ErrorFileCell({ fileUrl, status }) {
-  const { t } = useTranslation();
+  const { t } = useCaseInsensitiveTranslation();
   const [checking, setChecking] = React.useState(false);
   const errorPath = getErrorFilePath(fileUrl);
 
@@ -110,7 +110,7 @@ function GlobalFilter({
   setGlobalFilter,
 }) {
   const count = preGlobalFilteredRows.length;
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [value, setValue] = React.useState(globalFilter);
   const onChange = useAsyncDebounce((value) => {
@@ -138,7 +138,7 @@ function GlobalFilter({
 
 const Table = (props) => {
   // console.log(props)
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const data = React.useMemo(() => props.userData, []);
   const deactivateClient = (user) => {
@@ -217,7 +217,8 @@ const Table = (props) => {
           },
           {
             Header: "Status",
-            accessor: "status",
+            accessor: (row) => row.status ? t(row.status) : '',
+            id:'Status'
           },
           // {
           //   Header: 'URL',
@@ -283,7 +284,7 @@ const Table = (props) => {
             ),
           },
         ],
-    []
+    [t, i18n.language, props.dummyVariable]
   );
 
   const {

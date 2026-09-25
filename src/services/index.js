@@ -1,6 +1,6 @@
 import axios from "axios";
 import { showAlert } from "../components/core/errorhandling";
-import { apiUrl, baseUrl } from "./urls";
+import { apiUrl, appTranslationsPath, baseUrl } from "./urls";
 import { connect } from "react-redux";
 import { static_access_token } from "../config/appConfig";
 // import AesUtil from "./AESUtil";
@@ -101,6 +101,17 @@ export const updatePasswordAPI = (param) => {
         return response.data
     }))
 }
+
+export const getAppTranslations = (authorization) => {
+  return axios({
+    method: "GET",
+    url: `${apiUrl}${appTranslationsPath}`,
+    headers: {
+      Authorization: authorization || sessionStorage.getItem("Admin_Authorization"),
+      "Cache-Control": "no-cache",
+    },
+  });
+};
 
 export const loginApi = (param) => {
   let subURL =

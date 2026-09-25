@@ -3,14 +3,14 @@ import { faPencil } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import React, { useState } from 'react';
 import { useTable, usePagination, useGlobalFilter, useAsyncDebounce } from 'react-table'
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import exportFromJSON from 'export-from-json'  
 import { Button, Dropdown } from "react-bootstrap";
 import {exportCSV, exportExcel} from '../../components/Helper'
 
 
 function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
-  const { t } = useTranslation();
+  const { t } = useCaseInsensitiveTranslation();
   const count = preGlobalFilteredRows.length;
   const [value, setValue] = React.useState(globalFilter);
 
@@ -67,7 +67,7 @@ function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) 
 
 
 const Table = (props) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const data = React.useMemo(
     () => props.userData,
@@ -114,19 +114,19 @@ const Table = (props) => {
       {
         Header: 'Module',
         //Cell: props => <span>{"Level " + parseInt(props?.row?.original.level - 1)}</span>,
-        accessor: 'stagename',
+        accessor: (row) => t(row.stagename),
       },
       {
         Header: 'Variable',
-        accessor: '(Attribute/Dataelement)',
+        accessor: (row) => t(row['(Attribute/Dataelement)']),
       },
       {
         Header: 'Previous Value',
-        accessor: 'auditvalue',
+        accessor: (row) => t(row.auditvalue),
       },
       {
         Header: 'New Value',
-        accessor: 'currentvalues',
+        accessor: (row) => t(row.currentvalues),
       },
       {
         Header: 'Patient Unique ID',
@@ -134,14 +134,14 @@ const Table = (props) => {
       },
       {
         Header: 'Audit Types',
-        accessor: 'audittypes',
+        accessor: (row) => t(row.audittypes),
       },
       // {
       //   Header: 'Last Login',
       //   accessor: 'lastlogindetails',
       // },
     ],
-    []
+    [t, i18n.language,props.dummyVariable]
   )
 
   const {
@@ -311,7 +311,7 @@ const Table = (props) => {
             ) : (
               <tr>
             <td colSpan={columns.length} style={{ textAlign: "center" }}>
-              No records found
+              {t("No records found")}
             </td>
           </tr>
             )}

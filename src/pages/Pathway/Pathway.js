@@ -9,7 +9,7 @@ import API from "../../services";
 import Moment from "react-moment";
 import Sidebar from "react-sidebar";
 import SidebarContent from "../../components/SidebarContent";
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 import ComponentLoader from "../../components/loaders/ComponentLoader";
 
@@ -40,7 +40,7 @@ const colors = [
 ];
 
 const Pathway = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [count, setCount] = useState();
   const [loading, setLoading] = useState(false);
   const [orgID, setOrgID] = useState();

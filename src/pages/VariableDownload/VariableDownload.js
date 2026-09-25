@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as d3 from "d3";
 import { Card, Col, Form, Row } from "react-bootstrap";
 import API, { multipartPostCall } from "../../services";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import Moment from "react-moment";
 import Sidebar from "react-sidebar";
 import SidebarContent from "../../components/SidebarContent";
@@ -38,7 +38,7 @@ const colors = [
 ];
 
 const VariableDownload = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [count, setCount] = useState();
   const [loading, setLoading] = useState(false);
