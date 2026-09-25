@@ -24,10 +24,10 @@ import 'react-dropdown-tree-select/dist/styles.css'
 import swal from "sweetalert";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faClose } from "@fortawesome/free-solid-svg-icons";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 const DataManagement = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const formRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState(appFilter);

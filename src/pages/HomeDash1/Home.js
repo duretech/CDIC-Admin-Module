@@ -36,10 +36,11 @@ import { useSelector } from "react-redux"
 import {
   mapIndicatorsList,
 } from "../../config/appConfig";
-import { t } from "i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 require("react-leaflet-markercluster/dist/styles.min.css");
 
 const Home = ({ props }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const userData = useSelector(state => state.storeState.userBO)
   const [loading, setLoading] = useState(false);
   const [loadingMap, setLoadingMap] = useState(false);

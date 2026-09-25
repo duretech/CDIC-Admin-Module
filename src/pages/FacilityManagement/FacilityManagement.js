@@ -9,7 +9,7 @@ import { connect } from "react-redux";
 import API from "../../services";
 import Sidebar from "react-sidebar";
 import Moment from "react-moment";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 import Select from "react-select";
 
@@ -46,7 +46,7 @@ import { event } from "jquery";
 import _ from "underscore";
 
 const FacilityManagement = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const formRef = useRef(null);
   const [loading, setLoading] = useState(false);
@@ -200,22 +200,22 @@ const FacilityManagement = ({ props }) => {
   });
   const facilityObjectSchema = Yup.object().shape({
     code: Yup.string().max(50, t("Maximum character limit is 50.")),
-    name: Yup.string().required(t("Organization name is required.")).max(50, t("Maximum character limit is 50.")),
+    name: Yup.string().required(() => t("Organization name is required.")).max(50, t("Maximum character limit is 50.")),
     state: Yup.string(),
     address: Yup.string(),
-    email: Yup.string().email(t("Invalid email")),
+    email: Yup.string().email(() => t("Invalid email")),
     phoneNumber: Yup.string().matches(
       /^[0-9]{10}$/,
-      t("Please enter a 10 digit phone number.")
+      () => t("Please enter a 10 digit phone number.")
     ),
-    country: Yup.string().required(t("Level 1 is required.")),
-    // sr: Yup.string().required(t("Province name is required.")),
-    // province: Yup.string().required(t("District name is required.")),
+    country: Yup.string().required(() => t("Level 1 is required.")),
+    // sr: Yup.string().required(() => t("Province name is required.")),
+    // province: Yup.string().required(() => t("District name is required.")),
   });
   const orgSchema = Yup.object().shape({
     name: Yup.string()
-      .required("Organization name is required.")
-      .max(50, "Maximum character limit is 50."),
+      .required(() => t("Organization name is required."))
+      .max(50, () => t("Maximum character limit is 50.")),
     parent: Yup.string(),
   });
 
@@ -256,6 +256,15 @@ const FacilityManagement = ({ props }) => {
     setSidebar(false);
   };
 
+  useEffect(() => {
+      const forms = [formRef.current];
+      forms.forEach((form) => {
+        if (form?.errors && Object.keys(form.errors).length) {
+          form.validateForm();
+        }
+      });
+    }, [i18n.language])
+    
   const applyFilter = (org, period, periodname) => {
     // console.log(org);
     setOrgID(org[org.length - 1].id);
@@ -784,12 +793,12 @@ const FacilityManagement = ({ props }) => {
                         setLoading(false)
                         // Show an error message if the facility name already exists
                         let elem = document.createElement("div");
-                        elem.innerHTML = "The Organization name already exists. Please choose a different name.";
+                        elem.innerHTML = t("The Organization name already exists. Please choose a different name.");
                         swal({
-                          title: "Error",
+                          title: t("Error"),
                           content: elem,
                           icon: "error",
-                          button: "Close",
+                          button: t("Close"),
                         });
                         setLoading(false)
                         return; // Stop further execution
@@ -831,24 +840,24 @@ const FacilityManagement = ({ props }) => {
                             })
                             .catch((err) => { });
                           setLoading(false)
-                          elem.innerHTML = "Organization created successfully.";
+                          elem.innerHTML = t("Organization created successfully.");
                           swal({
-                            title: "Success",
+                            title: t("Success"),
                             content: elem,
                             icon: "success",
-                            button: "Close",
+                            button: t("Close"),
                           }).then(function () {
                             getFacilityList();
                             setFacilityAddVariable(false);
                           });
                         } else {
                           setLoading(false)
-                          elem.innerHTML = "Something went wrong.";
+                          elem.innerHTML = t("Something went wrong.");
                           swal({
-                            title: "Error",
+                            title: t("Error"),
                             content: elem,
                             icon: "error",
-                            button: "Close",
+                            button: t("Close"),
                           });
                         }
                       });
@@ -1444,12 +1453,12 @@ const FacilityManagement = ({ props }) => {
                       if (facilityExists) {
                         // Show an error message if the facility name already exists
                         let elem = document.createElement("div");
-                        elem.innerHTML = "The Organization name already exists. Please choose a different name.";
+                        elem.innerHTML = t("The Organization name already exists. Please choose a different name.");
                         swal({
-                          title: "Error",
+                          title: t("Error"),
                           content: elem,
                           icon: "error",
-                          button: "Close",
+                          button: t("Close"),
                         });
                         return; // Stop further execution
                       }
@@ -1461,12 +1470,12 @@ const FacilityManagement = ({ props }) => {
                       ).then((res) => {
                         let elem = document.createElement("div");
                         if (res.data.status == "OK") {
-                          elem.innerHTML = "Organization updated successfully.";
+                          elem.innerHTML = t("Organization updated successfully.");
                           swal({
-                            title: "Success",
+                            title: t("Success"),
                             content: elem,
                             icon: "success",
-                            button: "Close",
+                            button: t("Close"),
                           }).then(function () {
                             getFacilityList();
                             setFacilityEditVariable(false);
@@ -1698,12 +1707,12 @@ const FacilityManagement = ({ props }) => {
                               })
                               .catch((err) => { });
                             elem.innerHTML =
-                              "Organization  created sucessfully.";
+                              (t("Organization  created sucessfully."));
                             swal({
-                              title: "Success",
+                              title: t("Success"),
                               content: elem,
                               icon: "success",
-                              button: "Close",
+                              button: t("Close"),
                             }).then(function () {
                               getFacilityList();
                               setOrgAddVariable(false);
@@ -1711,12 +1720,12 @@ const FacilityManagement = ({ props }) => {
                             });
                           } else {
                             let elem = document.createElement("div");
-                            elem.innerHTML = "Someting went wrong.";
+                            elem.innerHTML = t("Something went wrong.");
                             swal({
-                              title: "Error",
+                              title: t("Error"),
                               content: elem,
                               icon: "error",
-                              button: "Close",
+                              button: t("Close"),
                             });
                           }
                         }
@@ -1917,7 +1926,7 @@ const FacilityManagement = ({ props }) => {
                     <tbody>
                       <tr>
                         <td>
-                          <b>Loading...</b>
+                          <b>{t("Loading")}...</b>
                         </td>
                       </tr>
                     </tbody>
@@ -1928,7 +1937,7 @@ const FacilityManagement = ({ props }) => {
           </div>
         </div>
         <footer className="footer">
-          <p>Powered By</p>
+          <p>{t("Powered By")}</p>
           <img
             src={require("../../assets/images/durelogowhite.png")}
             alt="gallery"

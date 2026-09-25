@@ -82,3 +82,22 @@
   margin-top: 0px !important;
   padding-top: 5px !important;
 }
+
+@media (max-width: 991px){
+
+  .bgLogin .sideimagelogo{
+    padding: 40px;
+  }
+
+  .bgLogin .logohome img{
+    width: 50% !important;
+  }
+
+  .bgLogin .col-lg-6.bg-greycolor.logincenter{
+    flex: 0 0 80%;
+    max-width: 80%;
+    text-align: center;
+    margin: 0px auto;
+  }
+
+}

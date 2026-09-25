@@ -24,10 +24,10 @@ import {
   alertsThresholdVal,
 } from "../../config/appConfig";
 
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 const Alerts = ({}) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [loading, setLoading] = useState(false);
   const [alertColumns, setAlertColumns] = useState([]);
   const [alertsData, setAlertsData] = useState([]);

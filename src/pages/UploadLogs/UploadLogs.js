@@ -13,7 +13,7 @@ import SidebarContent from "../../components/SidebarContent";
 import ComponentLoader from "../../components/loaders/ComponentLoader";
 
 import Table from "./DataTable";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 import { Breadcrumb, Button, Container } from "react-bootstrap";
 import { appBaseUrl } from "../../config/appConfig";
@@ -40,7 +40,7 @@ const colors = [
 ];
 
 const UploadLogs = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [count, setCount] = useState();
   const [loading, setLoading] = useState(false);

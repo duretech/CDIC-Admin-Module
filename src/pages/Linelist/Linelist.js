@@ -27,10 +27,10 @@ import _ from "lodash";
 
 import ComponentLoader from "../../components/loaders/ComponentLoader";
 
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 const Linelist = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [loading, setLoading] = useState(false);
   const [linelistColumns, setLinelistColumns] = useState([
     // {

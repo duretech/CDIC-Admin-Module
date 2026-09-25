@@ -4,7 +4,8 @@ import React, { useState , useEffect} from "react";
 import { setUserDetail } from "../../redux/actions/appActions";
 import Loader from "../../components/loaders/loader";
 import { loginApi, multipartPostCall, sendTokenAPI, validateTokenAPI,updatePasswordAPI } from "../../services";
-import { apiUrl } from "../../services/urls";
+import { apiUrl, appTranslationsPath } from "../../services/urls";
+import { applyTranslations } from "../../i18n";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import swal from "sweetalert";
@@ -100,13 +101,27 @@ const Login = ({ onSuccess }) => {
                     res.data["selectedlanguage"] = ress.data.selectedlanguage;
                     res.data["mfaFlag"] = ress.data.mfaFlag
                   }
-                  res.data["orguid"] = res.data.organisationUnits[0].id;
-                  res.data["orgname"] = orgres.data.name;
-                  sessionStorage.setItem("userData", JSON.stringify(res.data));
-                  sessionStorage.setItem("Admin_Authorization", Authorization);
-                  dispatch(setUserDetail(res.data));
-                  setLoading(false);
-                  onSuccess();
+
+                  const finishLogin = () => {
+                    res.data["orguid"] = res.data.organisationUnits[0].id;
+                    res.data["orgname"] = orgres.data.name;
+                    sessionStorage.setItem("userData", JSON.stringify(res.data));
+                    sessionStorage.setItem("Admin_Authorization", Authorization);
+                    dispatch(setUserDetail(res.data));
+                    setLoading(false);
+                    onSuccess();
+                  };
+
+                  instance
+                    .get(apiUrl + appTranslationsPath)
+                    .then((transRes) => {
+                      applyTranslations(transRes.data);
+                      finishLogin();
+                    })
+                    .catch((transErr) => {
+                      console.error("Failed to load translations", transErr);
+                      finishLogin();
+                    });
                 });
             }
           });

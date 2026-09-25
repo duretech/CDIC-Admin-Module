@@ -5,7 +5,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import * as d3 from "d3";
 import { Card, Col, Form, Row } from "react-bootstrap";
 import API, { multipartPostCall } from "../../services";
-import { Translation, useTranslation } from "react-i18next";
+import { Translation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import Moment from "react-moment";
 
 import { saveAs } from "file-saver";
@@ -37,7 +38,7 @@ const colors = [
 
 const AppLabelTranslations = ({ props }) => {
   const fileInputRef = useRef(null)
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [count, setCount] = useState();
   const [loading, setLoading] = useState(false);
@@ -141,9 +142,9 @@ const AppLabelTranslations = ({ props }) => {
         setSelectedFile(null);
         swal({
           title: "",
-          text: "Invalid file type. Please upload a .xlsx file.",
+          text: t("Invalid file type. Please upload a .xlsx file."),
           icon: "warning",
-          button: "Close",
+          button: t("Close"),
         })
         e.target.value = ""; // Reset the file input
         return;
@@ -209,9 +210,9 @@ const AppLabelTranslations = ({ props }) => {
       }
       swal({
         title: "",
-        text: "Something went wrong on our end. If the issue persists, ensure that you have uploaded a valid .xlsx file.",
+        text: t("Something went wrong on our end. If the issue persists, ensure that you have uploaded a valid .xlsx file."),
         icon: "error",
-        button: "Close",
+        button: t("Close"),
       })
     })
     setSelectedFile("")
@@ -221,9 +222,9 @@ const AppLabelTranslations = ({ props }) => {
     }
     swal({
       title: "",
-      text: "File sent for processing, Please check in few minutes!",
+      text: t("File sent for processing, Please check in few minutes!"),
       icon: "success",
-      button: "Close",
+      button: t("Close"),
     })
   };
   useEffect(() => {

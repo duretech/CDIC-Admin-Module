@@ -28,12 +28,12 @@ import { Modal, Form, Dropdown } from "react-bootstrap";
 import i18n from "../i18n";
 import i18next from 'i18next'
 
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../hooks/useCaseInsensitiveTranslation";
 import imgurl from "../assets/images/imgurl";
 import Loader from "./loaders/loader";
 
 const Header = ({ onSuccess }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useCaseInsensitiveTranslation();
   const location = useLocation();
   const [anchorElDropdown, setAnchorElDropdown] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -167,17 +167,17 @@ const Header = ({ onSuccess }) => {
       if (error.response) {
 
         swal({
-          title: "Reset password",
-          text: error.response.data.message,
+          title: t("Reset password"),
+          text: t(error.response.data.message),
           icon: "error",
-          button: "Close",
+          button: t("Close"),
         });
       } else {
         swal({
-          title: "Reset password",
+          title: t("Reset password"),
           text: "",
           icon: "error",
-          button: "Close",
+          button: t("Close"),
         });
       }
       setLoading(false)
@@ -222,6 +222,7 @@ const Header = ({ onSuccess }) => {
   };
 
   const changeLanguage = (lng) => {
+    localStorage.setItem("locale", lng);
     i18n.changeLanguage(lng);
   }
   //Reset Password Modal
@@ -409,12 +410,12 @@ const Header = ({ onSuccess }) => {
                       onClick={(e) => changeLanguage(lang.value)}
                       value={lang.value}
                     >
-                      {lang.label}
+                      {t(lang.label)}
                     </Dropdown.Item>
                   ))}
               </Dropdown.Menu>
             </Dropdown>
-            <Dropdown className="langSelector" title={`Switch Language`} align="end">
+            <Dropdown className="langSelector" title={t("Switch Language")} align="end">
               <Dropdown.Toggle variant="outline-light logout" id="dropdown-basic">
                 <FontAwesomeIcon icon={faUserCircle} size="lg" />
               </Dropdown.Toggle>
@@ -466,24 +467,24 @@ const Header = ({ onSuccess }) => {
 
             <Modal show={showModal} onHide={handleCancel} centered>
               <Modal.Header style={{ color: "#fff" }} closeButton closeVariant="white" >
-                <Modal.Title style={{ background: "none" }}>Confirm Logout</Modal.Title>
+                <Modal.Title style={{ background: "none" }}>{t("Confirm Logout")}</Modal.Title>
               </Modal.Header>
               <Modal.Body style={{ padding: "20px", color: "#000", background: "none" }}>
-                Are you sure you want to log out?
+                {("Are you sure you want to log out")}?
               </Modal.Body>
               <Modal.Footer>
                 <Button variant="secondary" onClick={handleCancel}>
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button variant="danger" className="btn btn-danger" onClick={handleConfirmLogout}>
-                  Logout
+                  {t("Logout")}
                 </Button>
               </Modal.Footer>
             </Modal>
 
             <Modal show={resetPasswordModal} onHide={handleClose} centered>
               <Modal.Header style={{ color: "#fff" }} closeButton closeVariant="white" >
-                <Modal.Title style={{ background: "none" }}>Reset Password</Modal.Title>
+                <Modal.Title style={{ background: "none" }}>{t("Reset Password")}</Modal.Title>
               </Modal.Header>
               <Modal.Body style={{ padding: "20px", color: "#000", background: "none" }}>
                 <Form>
@@ -539,10 +540,10 @@ const Header = ({ onSuccess }) => {
               </Modal.Body>
               <Modal.Footer>
                 <Button variant="secondary" onClick={handleClose}>
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button variant="primary" className="btn btn-primary" onClick={handleSubmit}>
-                  Submit
+                  {t("Submit")}
                 </Button>
               </Modal.Footer>
             </Modal>

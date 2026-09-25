@@ -11,7 +11,7 @@ import "react-datetime/css/react-datetime.css";
 import DateRangePicker from "@wojtekmaj/react-daterange-picker";
 import "@wojtekmaj/react-daterange-picker/dist/DateRangePicker.css";
 import "react-calendar/dist/Calendar.css";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../hooks/useCaseInsensitiveTranslation";
 
 import originalMoment from "moment";
 import { extendMoment } from "moment-range";
@@ -26,7 +26,7 @@ import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 export default function SidebarContent(props) {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const date = new Date();
   const moment = extendMoment(originalMoment);
 

@@ -11,14 +11,14 @@ import Moment from "react-moment";
 import { Container, Button, Breadcrumb, Row, Col } from "react-bootstrap";
 import Table from "./DataTable";
 import Loader from "../../components/loaders/loader";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import swal from "sweetalert";
 import _ from "underscore";
 //import Select from "react-select";
 import CreatableSelect from "react-select/creatable";
 
 const AuditTrailManagement = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [loading, setLoading] = useState(false);
   const [breadcrumbOrg, setBreadcrumbOrg] = useState();
   // State management
@@ -162,10 +162,10 @@ const AuditTrailManagement = ({ props }) => {
     setLastLogin('')
     if(!selectedUser || !startDate || !endDate){
       swal({
-        title: "Alert",
+        title: (t("Alert")),
         text: t("Please select Username/UIC, Start Date and End Date!"),
         icon: "warning",
-        button: "Close",
+        button: t("Close"),
       })
       return;
     }else{

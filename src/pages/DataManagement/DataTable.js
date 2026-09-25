@@ -4,7 +4,7 @@ import { useTable, usePagination, useGlobalFilter, useAsyncDebounce } from 'reac
 import Form from 'react-bootstrap/Form';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPencil, faCancel, faUserCheck } from '@fortawesome/free-solid-svg-icons';
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import Modal from "react-bootstrap/Modal";
 
 // function GlobalFilter({
@@ -13,7 +13,7 @@ import Modal from "react-bootstrap/Modal";
 //   setGlobalFilter,
 // }) {
 //   const count = preGlobalFilteredRows.length;
-//   const { t, i18n } = useTranslation();
+//   const { t, i18n } = useCaseInsensitiveTranslation();
 //   const [value, setValue] = React.useState(globalFilter);
 //   const onChange = useAsyncDebounce((value) => {
 //     setGlobalFilter(value || undefined);
@@ -45,7 +45,7 @@ function GlobalFilter({
   setGlobalFilter,
 }) {
   const count = preGlobalFilteredRows.length;
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [value, setValue] = React.useState(globalFilter);
   const onChange = useAsyncDebounce((value) => {
@@ -59,7 +59,7 @@ function GlobalFilter({
 
   return (
     <span style={{ position: "relative", display: "inline-block" }}>
-      {t("Search:")}{" "}
+      {t("Search")}:{" "}
       <input
         value={value || ""}
         onChange={(e) => {
@@ -98,7 +98,7 @@ function GlobalFilter({
 
 const Table = (props) => {
   // console.log(props)
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const [showModal, setShowModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState("")
   const data = React.useMemo(

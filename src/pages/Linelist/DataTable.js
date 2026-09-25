@@ -14,7 +14,7 @@ import { lineListCategories } from "../../config/appConfig";
 
 import exportFromJSON from 'export-from-json'  
 
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 
 // Define a default UI for filtering
@@ -24,7 +24,7 @@ function GlobalFilter({
   setGlobalFilter,
 }) {
   
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const count = preGlobalFilteredRows.length;
   const [value, setValue] = React.useState(globalFilter);
   const onChange = useAsyncDebounce((value) => {
@@ -61,7 +61,7 @@ function Table({
   selectedCategory,
 }) {
   
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
   const filterTypes = React.useMemo(
     () => ({
       text: (rows, id, filterValue) => {

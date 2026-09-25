@@ -3,11 +3,11 @@ import { faPencil } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import React, { useState } from 'react';
 import { useTable, usePagination, useGlobalFilter, useAsyncDebounce } from 'react-table'
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 
 function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) {
-  const { t } = useTranslation();
+  const { t } = useCaseInsensitiveTranslation();
   const count = preGlobalFilteredRows.length;
   const [value, setValue] = React.useState(globalFilter);
 
@@ -63,7 +63,7 @@ function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) 
 
 
 const Table = (props) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const data = React.useMemo(
     () => props.userData,

@@ -9,7 +9,7 @@ import { connect } from "react-redux";
 import API from "../../services";
 import Sidebar from "react-sidebar";
 import Moment from "react-moment";
-import { useTranslation } from "react-i18next";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 import Select from "react-select";
 
@@ -46,7 +46,7 @@ import { event } from "jquery";
 import _ from "underscore";
 
 const OrganisationPatientCount = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const formRef = useRef(null);
   const [loading, setLoading] = useState(false);

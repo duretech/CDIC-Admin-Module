@@ -59,7 +59,7 @@ import {
   Modal
 } from "react-bootstrap";
 
-import { useTranslation } from 'react-i18next';
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 
 import {
   appDefaultOrg,
@@ -85,7 +85,7 @@ require("highcharts/modules/export-data.js")(Highcharts);
 
 
 const Home = ({ props }) => {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useCaseInsensitiveTranslation();
 
   const [loading, setLoading] = useState(false);
   const [ defination, setDefination] = useState('');
