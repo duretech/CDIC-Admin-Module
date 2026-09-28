@@ -97,6 +97,7 @@ const describeArc = (cx, cy, outerR, innerR, startAngle, endAngle) => {
 };
 
 const AreaDonut = ({ items, selectedKey, centerValue, centerLabel, onSelect }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const total = items.reduce((sum, item) => sum + (Number(item.count) || 0), 0) || 1;
   let cursor = 0;
   const segments = items.map((item, index) => {
@@ -132,7 +133,7 @@ const AreaDonut = ({ items, selectedKey, centerValue, centerLabel, onSelect }) =
                 onSelect(segment.key);
               }}
             >
-              <title>{`${segment.key}: ${segment.count} (${segment.pct}%)`}</title>
+              <title>{`${t(segment.key)}: ${segment.count} (${segment.pct}%)`}</title>
             </path>
           ))}
         </svg>
@@ -152,7 +153,7 @@ const AreaDonut = ({ items, selectedKey, centerValue, centerLabel, onSelect }) =
             onClick={() => onSelect(item.key)}
           >
             <span className="ea-donut-swatch" style={{ background: item.color }} />
-            <span className="ea-donut-legend-name">{item.key}</span>
+            <span className="ea-donut-legend-name">{t(item.key)}</span>
             <span className="ea-donut-legend-pct">{item.pct}%</span>
           </button>
         ))}
@@ -509,7 +510,7 @@ const ErrorAnalytics = () => {
       const doc = iframe.contentWindow.document;
       doc.open();
       doc.write(
-        "<!DOCTYPE html><html><head><title>Error Analytics Report</title>" +
+        `<!DOCTYPE html><html><head><title>${t("Error Analytics Report")}</title>` +
           "<style>@page{size:auto;margin:10mm;}html,body{margin:0;padding:0;}img{width:100%;display:block;}</style>" +
           '</head><body><img src="' +
           dataUrl +
@@ -647,7 +648,7 @@ const ErrorAnalytics = () => {
 
         {sheetArea ? (
           <div className="sheet-filter-chip">
-            {t("Filtered by Area")}: {sheetArea}
+            {t("Filtered by Area")}: {t(sheetArea)}
             <button type="button" onClick={() => applySheetAreaFilter(sheetArea)}>
               ×
             </button>
@@ -682,7 +683,7 @@ const ErrorAnalytics = () => {
             <div className="panel-header-row">
               <h3>{t("Most problematic fields")}</h3>
               <span className="panel-meta">
-                {sheetArea || t("All sections")}
+                {sheetArea ? t(sheetArea) : t("All sections")}
                 {" · "}
                 {t("top {{shown}} of {{total}}", {
                   shown: topFields.length,
@@ -693,9 +694,12 @@ const ErrorAnalytics = () => {
             <BarList
               items={topFields}
               colored
-              getTitle={(item) => item.fieldName}
+              getTitle={(item) => (item.fieldName ? t(item.fieldName) : "")}
               getSub={(item) =>
-                [item.sheetArea, item.errorType].filter(Boolean).join(" · ")
+                [item.sheetArea, item.errorType]
+                  .filter(Boolean)
+                  .map((part) => t(part))
+                  .join(" · ")
               }
               emptyText={loading ? t("Loading...") : t("No field errors in scope")}
             />
@@ -729,7 +733,7 @@ const ErrorAnalytics = () => {
               <p className="panel-hint">{t("How validation fails")}</p>
               <BarList
                 items={errorTypes}
-                getTitle={(item) => item.key}
+                getTitle={(item) => (item.key ? t(item.key) : "")}
                 emptyText={loading ? t("Loading...") : t("No error types in scope")}
               />
             </div>
@@ -845,10 +849,10 @@ const ErrorAnalytics = () => {
                   log.items.map((row, index) => (
                     <tr key={`${row.teiId}-${row.rowNum}-${index}`}>
                       <td>{row.teiId}</td>
-                      <td>{row.sheetArea}</td>
-                      <td>{row.field}</td>
-                      <td>{row.errorType}</td>
-                      <td>{row.message}</td>
+                      <td>{row.sheetArea ? t(row.sheetArea) : ""}</td>
+                      <td>{row.field ? t(row.field) : ""}</td>
+                      <td>{row.errorType ? t(row.errorType) : ""}</td>
+                      <td>{row.message ? t(row.message) : ""}</td>
                       <td>
                         {row.rowNum != null ? `${t("Row")} - ${row.rowNum}` : "-"}
                       </td>
@@ -868,7 +872,7 @@ const ErrorAnalytics = () => {
       </div>
 
       <footer className="footer">
-        <p>Powered By</p>
+        <p>{t("Powered By")}</p>
         <img
           src={require("../../assets/images/durelogowhite.png")}
           alt="gallery"
