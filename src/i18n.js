@@ -41,13 +41,94 @@ function resourcesFromPayload(data) {
   return resources;
 }
 
+function languageNameEntries(languages) {
+  if (Array.isArray(languages)) {
+    return languages
+      .filter((entry) => entry && (!entry.property || entry.property === "NAME"))
+      .map((entry) => ({ locale: entry.locale, value: entry.value }));
+  }
+  if (languages && typeof languages === "object") {
+    return Object.keys(languages).map((locale) => ({
+      locale,
+      value:
+        typeof languages[locale] === "string"
+          ? languages[locale]
+          : languages[locale]?.value,
+    }));
+  }
+  return [];
+}
+
+function collectSmartSetupFields(smartSetup) {
+  const source =
+    smartSetup?.data?.trackedentityattributes ||
+    smartSetup?.data?.trackedEntityAttributes ||
+    smartSetup?.data?.programstages ||
+    smartSetup?.data?.programStages
+      ? smartSetup.data
+      : smartSetup || {};
+
+  const attributes =
+    source.trackedentityattributes || source.trackedEntityAttributes || [];
+  const stages = source.programstages || source.programStages || [];
+  const fields = [...attributes];
+
+  stages.forEach((stage) => {
+    const elements = stage?.dataelements || stage?.dataElements || [];
+    elements.forEach((element) => fields.push(element));
+  });
+
+  return fields;
+}
+
+export function mergeSmartSetupTranslations(smartSetup) {
+  const stored = readStoredTranslations();
+  const englishByKey = {};
+
+  collectSmartSetupFields(smartSetup).forEach((field) => {
+    const key = field?.name;
+    if (!key) return;
+
+    const entries = languageNameEntries(field.languages);
+    const englishEntry = entries.find(
+      (entry) => String(entry.locale || "").toLowerCase() === "en" && entry.value
+    );
+    const english = englishEntry?.value || key;
+    englishByKey[key] = english;
+
+    entries.forEach((entry) => {
+      if (!entry.locale) return;
+      if (!stored[entry.locale]) stored[entry.locale] = { translation: {} };
+      if (!stored[entry.locale].translation) stored[entry.locale].translation = {};
+      stored[entry.locale].translation[key] = entry.value || english;
+    });
+  });
+
+  Object.keys(englishByKey).forEach((key) => {
+    if (!stored.en) stored.en = { translation: {} };
+    if (!stored.en.translation) stored.en.translation = {};
+    if (!stored.en.translation[key]) stored.en.translation[key] = englishByKey[key];
+
+    Object.keys(stored).forEach((locale) => {
+      if (!stored[locale].translation) stored[locale].translation = {};
+      if (!stored[locale].translation[key]) {
+        stored[locale].translation[key] = englishByKey[key];
+      }
+    });
+  });
+
+  applyTranslations(stored);
+}
+
 export function applyTranslations(data) {
   const resources = resourcesFromPayload(data);
   const locales = Object.keys(resources);
   if (!locales.length) return;
 
   try {
-    localStorage.setItem(TRANSLATIONS_STORAGE_KEY, JSON.stringify(data));
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(TRANSLATIONS_STORAGE_KEY, serialized);
+    localStorage.setItem("cdic_app_translations", serialized);
   } catch (error) {
     console.error("Failed to store translations", error);
   }
