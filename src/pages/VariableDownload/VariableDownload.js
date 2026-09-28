@@ -171,10 +171,10 @@ const VariableDownload = ({ props }) => {
         console.log(err);
       });
     swal({
-      title: "",
-      text: "File sent for processing, Please check data upload logs",
+      title: t("Success"),
+      text: t("File sent for processing, Please check data upload logs"),
       icon: "success",
-      button: "Close",
+      button: t("Close"),
     });
   };
 

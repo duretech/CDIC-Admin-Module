@@ -226,8 +226,8 @@ function DataExport() {
                 console.log(err);
             });
         swal({
-            title: "",
-            text: ("File sent for processing, Please check data upload logs"),
+            title: t("Success"),
+            text: t("File sent for processing, Please check data upload logs"),
             icon: "success",
             button: t("Close"),
         });
@@ -367,7 +367,7 @@ function DataExport() {
                 education: newChangedPassword
                 };
                 sessionStorage.setItem("userData", JSON.stringify(updatedUserData));
-                    swal("Success", t("Password Changed Successfully"), "success");
+                    swal(t("Success"), t("Password Changed Successfully"), "success");
                     setShowChangePasswordModal(false);
                     setExistingPassword("");
                     setNewChangedPassword("");

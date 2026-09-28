@@ -176,10 +176,10 @@ const Upload = ({ props }) => {
       console.log(err)
     })
     swal({
-      title: "",
-      text:"File sent for processing, Please check data upload logs",
+      title: t("Success"),
+      text: t("File sent for processing, Please check data upload logs"),
       icon: "success",
-      button: "Close",
+      button: t("Close"),
     }).then(() => {
       navigate("/uploadlogs");
     });
@@ -310,7 +310,7 @@ const Upload = ({ props }) => {
                           </Button>
                         )}
                       </InputGroup>
-                      {fileName && <small className="text-muted mt-2">Selected: {fileName}</small>}
+                      {fileName && <small className="text-muted mt-2">{t("Selected")}: {fileName}</small>}
                     </Form.Group>
                       </Col>
                     </Row>

@@ -96,7 +96,7 @@ const Header = ({ onSuccess }) => {
   //Reset Password 
   const handleSubmit = () => {
     if (!existingPassword || !newPassword) {
-      setError("Both fields are mandatory.");
+      setError(t("Both fields are mandatory."));
       return;
     }
     setLoading(true)
@@ -118,7 +118,7 @@ const Header = ({ onSuccess }) => {
       else {
         swal({
           title: t("Reset password"),
-          text: res.data.message,
+          text: t(res.data.message),
           icon: "error",
           button: t("Close"),
         });
@@ -425,13 +425,13 @@ const Header = ({ onSuccess }) => {
                   onClick={() => setResetPasswordModal(true)}
                 >
                   <FontAwesomeIcon icon={faCog} style={{ marginRight: "8px" }} />
-                  Settings
+                  {t("Settings")}
                 </Dropdown.Item>
                 <Dropdown.Item
                   onClick={() => setShowModal(true)}
                 >
                   <FontAwesomeIcon icon={faSignOutAlt} style={{ marginRight: "8px" }} />
-                  Logout
+                  {t("Logout")}
                 </Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown>
@@ -470,7 +470,7 @@ const Header = ({ onSuccess }) => {
                 <Modal.Title style={{ background: "none" }}>{t("Confirm Logout")}</Modal.Title>
               </Modal.Header>
               <Modal.Body style={{ padding: "20px", color: "#000", background: "none" }}>
-                {("Are you sure you want to log out")}?
+                {t("Are you sure you want to logout ?")}
               </Modal.Body>
               <Modal.Footer>
                 <Button variant="secondary" onClick={handleCancel}>
@@ -494,7 +494,7 @@ const Header = ({ onSuccess }) => {
                     <InputGroup>
                       <Form.Control
                         type={showExistingPassword ? "text" : "password"}
-                        placeholder="Enter Existing Password"
+                        placeholder={t("Enter Existing Password")}
                         value={existingPassword}
                         onChange={(e) => setExistingPassword(e.target.value)}
                         required
