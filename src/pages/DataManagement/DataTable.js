@@ -139,7 +139,7 @@ const Table = (props) => {
           },
           {
             Header: 'Gender',
-            accessor: (row) => row.Gender ?? t(row.gender),
+            accessor: (row) => row.gender ? t(row.gender) : '',
             id: 'Gender', // Required when accessor is a function
           },
           // {
@@ -181,7 +181,9 @@ const Table = (props) => {
           },
           {
             Header: 'Gender',
-            accessor: 'Gender',
+            //accessor: 'Gender',
+            accessor: (row) => row.Gender ? t(row.Gender) : '',
+            id: 'GenderD', // Required when accessor is a function
           },
           // {
           //   Header: 'District',
@@ -354,7 +356,7 @@ const Table = (props) => {
 
       <Modal show={showModal} onHide={handleCancel} centered>
         <Modal.Header style={{ color: "#fff" }} closeButton closeVariant="white" >
-          <Modal.Title style={{ background: "none" }}>Confirm Deactivation</Modal.Title>
+          <Modal.Title style={{ background: "none" }}>{t("Confirm Deactivation")}</Modal.Title>
         </Modal.Header>
         <Modal.Body style={{ padding: "20px", color: "#000", background: "none" }}>
           {t("Are you sure you want to deactivate this user?")}
