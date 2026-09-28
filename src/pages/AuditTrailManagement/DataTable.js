@@ -108,7 +108,7 @@ const Table = (props) => {
         accessor: 'modifierusername',
       },
       {
-        Header: 'Organization Unit',
+        Header: 'Organisation Unit',
         accessor: 'orgname',
       },
       {

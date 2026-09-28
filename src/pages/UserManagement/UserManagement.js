@@ -1087,7 +1087,7 @@ const resetOrganisation = () => {
                                   return (
                                     <>
                                       <Form.Label className="label">
-                                        {t("Email Address *")}
+                                        {t("Email Address")} *
                                       </Form.Label>
                                       <div className="formgroup">
                                         <span className="formInput">

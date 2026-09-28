@@ -395,16 +395,16 @@ export default function SidebarContent(props) {
                 }}
               >
                 <option value={date.getFullYear() + "Q1"}>
-                  Quarter 1(Jan-Mar)
+                  {t("Quarter 1(Jan-Mar)")}
                 </option>
                 <option value={date.getFullYear() + "Q2"}>
-                  Quarter 2(Apr-Jun)
+                  {t("Quarter 2(Apr-Jun)")}
                 </option>
                 <option value={date.getFullYear() + "Q3"}>
-                  Quarter 3(Jul-Sep)
+                  {t("Quarter 3(Jul-Sep)")}
                 </option>
                 <option value={date.getFullYear() + "Q4"}>
-                  Quarter 4(Oct-Dec)
+                  {t("Quarter 4(Oct-Dec)")}
                 </option>
               </Form.Control>
             </Form.Group>
@@ -442,7 +442,7 @@ export default function SidebarContent(props) {
             {/* Show selected range info */}
             {fromDate && toDate && (
               <p className="mt-2" style={{ color: "#fff", fontSize: "12px" }}>
-                Selected: {fromDate.toISOString().split("T")[0]} to{" "}
+                {t("Selected")}: {fromDate.toISOString().split("T")[0]} to{" "}
                 {toDate.toISOString().split("T")[0]}
               </p>
             )}
@@ -486,7 +486,7 @@ export default function SidebarContent(props) {
             <Form>
               <Form.Group controlId="exampleForm.SelectCustom mt-2">
                 <Form.Label className="sidebar-header whiteColor">
-                  Period Type{" "}
+                  {t("Period Type")}{" "}
                 </Form.Label>
                 <Form.Control
                   as="select"
@@ -502,10 +502,10 @@ export default function SidebarContent(props) {
                   }}
                   disabled={(app_locale == "ETHIOPIA" || data_export_filter == true) ? true : false}
                 >
-                  <option value="Date Range">Date Range</option>
-                  <option value="Monthly">Monthly</option>
-                  <option value="Quarterly">Quarterly</option>
-                  <option value="Yearly">Yearly</option>
+                  <option value="Date Range">{t("Date Range")}</option>
+                  <option value="Monthly">{t("Monthly")}</option>
+                  <option value="Quarterly">{t("Quarterly")}</option>
+                  <option value="Yearly">{t("Yearly")}</option>
                 </Form.Control>
               </Form.Group>
             </Form>

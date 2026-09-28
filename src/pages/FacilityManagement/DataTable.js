@@ -86,7 +86,7 @@ const Table = (props) => {
       },
       {
         Header: 'Level',
-        Cell: props => <span>{"Level " + parseInt(props?.row?.original.level - 1)}</span>,
+        Cell: props => <span>{t("Level")} {" "} {parseInt(props?.row?.original.level - 1)}</span>,
         accessor: 'level',
       },
       // {

@@ -354,7 +354,7 @@ const AppLabelTranslations = ({ props }) => {
                               </Button>
                             )}
                           </InputGroup>
-                          {fileName && selectedFile && <small className="text-muted mt-2">Selected: {fileName}</small>}
+                          {fileName && selectedFile && <small className="text-muted mt-2">{t("Selected")}: {fileName}</small>}
                         </Form.Group>
                       </Col>
                     </Row>

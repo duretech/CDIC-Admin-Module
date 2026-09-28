@@ -153,7 +153,7 @@ const AreaDonut = ({ items, selectedKey, centerValue, centerLabel, onSelect }) =
             onClick={() => onSelect(item.key)}
           >
             <span className="ea-donut-swatch" style={{ background: item.color }} />
-            <span className="ea-donut-legend-name">{t(item.key)}</span>
+            <span className="ea-donut-legend-name">{t(item?.key?.trim())}</span>
             <span className="ea-donut-legend-pct">{item.pct}%</span>
           </button>
         ))}
@@ -733,7 +733,7 @@ const ErrorAnalytics = () => {
               <p className="panel-hint">{t("How validation fails")}</p>
               <BarList
                 items={errorTypes}
-                getTitle={(item) => (item.key ? t(item.key) : "")}
+                getTitle={(item) => (item.key ? t(item.key.trim()) : "")}
                 emptyText={loading ? t("Loading...") : t("No error types in scope")}
               />
             </div>
