@@ -27,6 +27,7 @@
     "i18next": "^22.5.0",
     "i18next-browser-languagedetector": "^7.0.2",
     "jquery": "^3.6.4",
+    "jspdf": "^2.5.2",
     "leaflet": "^1.9.4",
     "leaflet-dvf": "^0.3.1",
     "leaflet-geometryutil": "^0.10.1",
