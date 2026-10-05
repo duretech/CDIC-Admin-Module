@@ -3,6 +3,7 @@ import { Breadcrumb, Container } from "react-bootstrap";
 //import { useTranslation } from "react-i18next";
 import Select from "react-select";
 import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import swal from "sweetalert";
 import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import API from "../../services";
@@ -487,7 +488,6 @@ const ErrorAnalytics = () => {
     if (!el) return;
 
     setExporting(true);
-    el.classList.add("ea-capturing");
     try {
       const canvas = await html2canvas(el, {
         scale: 2,
@@ -498,42 +498,29 @@ const ErrorAnalytics = () => {
         scrollY: -window.scrollY,
         windowWidth: el.scrollWidth,
         windowHeight: el.scrollHeight,
+        onclone: (clonedDoc) => {
+          const clonedRoot = clonedDoc.getElementById("error-analytics-export-root");
+          if (clonedRoot) {
+            clonedRoot.classList.add("ea-capturing");
+          }
+        },
       });
 
-      const dataUrl = canvas.toDataURL("image/png");
-      const iframe = document.createElement("iframe");
-      iframe.setAttribute("title", "error-analytics-pdf");
-      iframe.style.cssText =
-        "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentWindow.document;
-      doc.open();
-      doc.write(
-        `<!DOCTYPE html><html><head><title>${t("Error Analytics Report")}</title>` +
-          "<style>@page{size:auto;margin:10mm;}html,body{margin:0;padding:0;}img{width:100%;display:block;}</style>" +
-          '</head><body><img src="' +
-          dataUrl +
-          '" /></body></html>'
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [canvas.width, canvas.height],
+        hotfixes: ["px_scaling"],
+      });
+      pdf.addImage(
+        canvas.toDataURL("image/png"),
+        "PNG",
+        0,
+        0,
+        canvas.width,
+        canvas.height
       );
-      doc.close();
-
-      const win = iframe.contentWindow;
-      const cleanup = () => {
-        setTimeout(() => {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 800);
-      };
-      if (win) {
-        win.onafterprint = cleanup;
-        setTimeout(() => {
-          win.focus();
-          win.print();
-          cleanup();
-        }, 300);
-      } else {
-        cleanup();
-      }
+      pdf.save("error-analytics-report.pdf");
     } catch (err) {
       console.error("Failed to export error report", err);
       swal({
@@ -543,14 +530,11 @@ const ErrorAnalytics = () => {
         button: t("Close") || "Close",
       });
     } finally {
-      el.classList.remove("ea-capturing");
       setExporting(false);
     }
   };
 
   const totalPages = Math.max(1, Math.ceil((log.total || 0) / pageSize));
-  const showingFrom = log.total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const showingTo = Math.min(page * pageSize, log.total || 0);
 
   const selectedUploadOption =
     uploadOptions.find((opt) => opt.value === uploadSelectValue) || uploadOptions[0];
@@ -743,9 +727,6 @@ const ErrorAnalytics = () => {
         <div className="error-analytics-log">
           <div className="log-header">
             <h3>{t("Error log")}</h3>
-            <span className="log-count">
-              {showingFrom}-{showingTo} {t("of")} {log.total} {t("matching rows")}
-            </span>
           </div>
 
           <div className="ea-log-pagination">
