@@ -79,15 +79,15 @@ const Table = (props) => {
       return ` ${value}`;
   };
   const exportData = data.map(row => ({
-    "Date & Time (last updated)": formatExcelText(row.datetime),
-    "User": row.modifierusername,
-    "Organization Unit": row.orgname,
-    "Module": row.stagename,
-    "Variable": row["(Attribute/Dataelement)"],
-    "Previous Value": row.auditvalue ? formatExcelText(row.auditvalue) : "",
-    "New Value": row.currentvalues ? formatExcelText(row.currentvalues) : "",
-    "Patient Unique ID": row.uic ? row.uic : "",
-    "Audit Types": row.audittypes
+    [t("Date & Time (last updated)")]: formatExcelText(row.datetime),
+    [t("User")]: row.modifierusername,
+    [t("Organisation Unit")]: row.orgname,
+    [t("Module")]: t(row.stagename),
+    [t("Variable")]: t(row["(Attribute/Dataelement)"]),
+    [t("Previous Value")]: row.auditvalue ? formatExcelText(t(row.auditvalue)) : "",
+    [t("New Value")]: row.currentvalues ? formatExcelText(t(row.currentvalues)) : "",
+    [t("Patient Unique ID")]: row.uic ? row.uic : "",
+    [t("Audit Types")]: t(row.audittypes),
   }));
   const getUser = (user) => {
     props.edituser(user)
