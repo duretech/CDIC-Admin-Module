@@ -297,10 +297,10 @@ const Header = ({ onSuccess }) => {
                 <div className="sub-navbar">
                   <ul className="navbar-nav sub-nav">
                     <li className={`sub-item ${location.pathname === "/facilitymanagement" ? "active" : ""}`}>
-                      <Link to="/facilitymanagement">{t("Manage Organisation Units")}</Link>
+                      <Link to="/facilitymanagement">{t("Manage Organization Units")}</Link>
                     </li>
                     <li className={`sub-item ${location.pathname === "/organisation" ? "active" : ""}`}>
-                      <Link to="/organisation">{t("Patient Count by Organisation")}</Link>
+                      <Link to="/organisation">{t("Patient Count by Organization")}</Link>
                     </li>
                   </ul>
                 </div>

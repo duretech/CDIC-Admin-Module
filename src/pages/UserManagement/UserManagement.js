@@ -222,7 +222,7 @@ const UserManagement = ({ props }) => {
         /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()])[a-zA-Z\d!@#$%^&*()]{8,}$/,
         () => t("Password must contain at least 1 lowercase, 1 uppercase, 1 number, and 1 symbol character")
       ),
-      organisation: Yup.string().required(() => t("Organisation is required")),
+      organisation: Yup.string().required(() => t("Organization is required")),
   });
 
   const userEditSchema = Yup.object().shape({
@@ -1138,7 +1138,7 @@ const resetOrganisation = () => {
                             </Form.Group>
 
                             <Form.Group controlId="formOrg">
-                              <Form.Label className="label">{t("Organisation")} *</Form.Label>
+                              <Form.Label className="label">{t("Organization")} *</Form.Label>
                               <div className="sidebardropdown organisationDiv">
                                 <Dropdown className="dropdownset m-0">
                                   <Dropdown.Toggle className="dropdownset">

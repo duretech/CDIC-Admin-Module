@@ -516,7 +516,7 @@ export default function SidebarContent(props) {
           <div>
             <Form>
               <Form.Group controlId="formOrg">
-                <Form.Label className="label">{t("Organisation")}</Form.Label>
+                <Form.Label className="sidebar-header whiteColor">{t("Organization")}</Form.Label>
                 <div className="sidebardropdown organisationDiv">
                   <Dropdown className="dropdownset m-0">
                     <Dropdown.Toggle className="dropdownset">

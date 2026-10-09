@@ -342,7 +342,7 @@ const Table = (props) => {
         </button>{" "}
         <span>
           {t("Page")} {/* <strong> */}
-          {pageIndex + 1} of {pageOptions.length}
+          {pageIndex + 1} {t("of")} {pageOptions.length}
           {/* </strong>{" "} */}
         </span>
         <span>
