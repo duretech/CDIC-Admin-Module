@@ -414,7 +414,7 @@ const ErrorAnalytics = () => {
 
   useEffect(() => {
     if (!defaultOrgUnits.length && defaultOrgId) {
-      setOrgOptions([{ id: defaultOrgId, displayName: t("Organisation Unit") }]);
+      setOrgOptions([{ id: defaultOrgId, displayName: t("Organization Unit") }]);
       return;
     }
     setOrgOptions(defaultOrgUnits);

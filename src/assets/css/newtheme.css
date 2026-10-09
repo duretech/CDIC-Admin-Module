@@ -304,6 +304,17 @@ span.threshold {
   color: var(--var-true-blue) !important;
 }
 
+.filter-sidebar-content .sidebardropdown .dropdownset.dropdown-toggle,
+.filter-sidebar-content .sidebardropdown .dropdownset.dropdown-toggle:hover,
+.filter-sidebar-content .sidebardropdown .dropdownset.dropdown-toggle:focus,
+.filter-sidebar-content .sidebardropdown .btn-primary:not(:disabled):not(.disabled):active,
+.filter-sidebar-content .sidebardropdown .show>.btn-primary.dropdown-toggle {
+  background-color: #fff !important;
+  border: 1px solid #ced4da !important;
+  color: #5c6873 !important;
+  box-shadow: none !important;
+}
+
 #alertfilterbtn{
     background-color: var(--var-second-blue) !important;
     border-color: var(--var-second-blue) !important;

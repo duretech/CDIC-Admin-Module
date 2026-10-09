@@ -81,7 +81,7 @@ const Table = (props) => {
   const exportData = data.map(row => ({
     [t("Date & Time (last updated)")]: formatExcelText(row.datetime),
     [t("User")]: row.modifierusername,
-    [t("Organisation Unit")]: row.orgname,
+    [t("Organization Unit")]: row.orgname,
     [t("Module")]: t(row.stagename),
     [t("Variable")]: t(row["(Attribute/Dataelement)"]),
     [t("Previous Value")]: row.auditvalue ? formatExcelText(t(row.auditvalue)) : "",
@@ -108,7 +108,7 @@ const Table = (props) => {
         accessor: 'modifierusername',
       },
       {
-        Header: 'Organisation Unit',
+        Header: 'Organization Unit',
         accessor: 'orgname',
       },
       {
