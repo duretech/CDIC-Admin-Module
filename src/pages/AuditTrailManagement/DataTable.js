@@ -33,7 +33,7 @@ function GlobalFilter({ preGlobalFilteredRows, globalFilter, setGlobalFilter }) 
           onChange(e.target.value);
         }}
         placeholder={`${count}` + " " +t("Cases") + `...`}
-        title='Global Search'
+        title={t('Global Search')}
         style={{
           fontSize: "1.1rem",
           // border: "1px solid #ccc",

@@ -369,8 +369,8 @@ const DataManagement = ({ props }) => {
               <Col lg={11} className="m-0-auto">
                 <div className="row mb-2">
                   <div className="col-12" style={{ marginTop: "40px" }} >
-                    <button onClick={(e) => { setdummyVariable(true) }} type="button" id="activated" title="Activated Patients" className={`btn btn-sm addbtn mt-2 mr-2 ${dummyVariable ? 'btn-primary' : 'btn-secondary'}`}> {t("Activated Patients")}</button>
-                    <button onClick={(e) => { setdummyVariable(false) }} type="button" id="deactivated" title="Deactivated Patients" className={`btn btn-sm addbtn mt-2 mr-2 ${!dummyVariable ? 'btn-primary' : 'btn-secondary'}`}> {t("Deactivated Patients")}</button>
+                    <button onClick={(e) => { setdummyVariable(true) }} type="button" id="activated" title={t("Activated Patients")} className={`btn btn-sm addbtn mt-2 mr-2 ${dummyVariable ? 'btn-primary' : 'btn-secondary'}`}> {t("Activated Patients")}</button>
+                    <button onClick={(e) => { setdummyVariable(false) }} type="button" id="deactivated" title={t("Deactivated Patients")} className={`btn btn-sm addbtn mt-2 mr-2 ${!dummyVariable ? 'btn-primary' : 'btn-secondary'}`}> {t("Deactivated Patients")}</button>
                   </div>
                 </div>
                 <Table
