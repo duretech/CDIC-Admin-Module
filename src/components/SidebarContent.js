@@ -25,6 +25,37 @@ import swal from "sweetalert";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
+const VARIABLE_TYPE_OPTIONS = [
+  { value: "All", label: "All" },
+  { value: "Core", label: "Core" },
+  { value: "Core+", label: "Core+" },
+  { value: "Core++", label: "Core++" },
+  { value: "Core+++", label: "Core+++" },
+];
+
+const variableTypeSelectStyles = {
+  control: (base, state) => ({
+    ...base,
+    minHeight: 38,
+    backgroundColor: "#fff",
+    borderColor: state.isFocused ? "#80bdff" : "#ced4da",
+    boxShadow: state.isFocused ? "0 0 0 0.2rem rgba(0, 123, 255, 0.25)" : "none",
+    "&:hover": {
+      borderColor: state.isFocused ? "#80bdff" : "#ced4da",
+    },
+  }),
+  menuPortal: (base) => ({ ...base, zIndex: 100000 }),
+  menu: (base) => ({ ...base, zIndex: 100000 }),
+  multiValue: (base) => ({
+    ...base,
+    backgroundColor: "#e8eef8",
+  }),
+  multiValueLabel: (base) => ({
+    ...base,
+    color: "#1a3a6b",
+  }),
+};
+
 export default function SidebarContent(props) {
   const { t, i18n } = useCaseInsensitiveTranslation();
   const date = new Date();
@@ -84,6 +115,7 @@ export default function SidebarContent(props) {
   // FIX: dateRange now stores [fromDate, toDate] separately — both null by default
   const [fromDate, setFromDate] = useState(null);
   const [toDate, setToDate] = useState(null);
+  const [variableTypes, setVariableTypes] = useState([VARIABLE_TYPE_OPTIONS[0]]);
 
   const [periodName, setPeriodName] = useState();
   const [selectedQuarter, setSelectedQuarter] = useState(
@@ -122,7 +154,12 @@ export default function SidebarContent(props) {
     }
 
     console.log(currentPeriod, periodName, periodType, currentOrg);
-    props.applyFilter(currentPeriod, periodName, periodType, currentOrg);
+    if (props.tab === "dataExport") {
+      const variableType = variableTypes.map((option) => option.value).join(";");
+      props.applyFilter(currentPeriod, periodName, periodType, currentOrg, variableType);
+    } else {
+      props.applyFilter(currentPeriod, periodName, periodType, currentOrg);
+    }
 
     toast.success(t("Filters applied successfully!"));
     
@@ -202,6 +239,7 @@ export default function SidebarContent(props) {
     // FIX: Reset date range to null (empty)
     setFromDate(null);
     setToDate(null);
+    setVariableTypes([VARIABLE_TYPE_OPTIONS[0]]);
 
     // Reset quarter
     setSelectedQuarter(
@@ -419,7 +457,7 @@ export default function SidebarContent(props) {
           <Form>
             <Form.Group>
               <Form.Label className="sidebar-header whiteColor">
-                {t("From Date")}
+                {t("From Date") + " *"}
               </Form.Label>
               <Form.Control
                 type="date"
@@ -430,7 +468,7 @@ export default function SidebarContent(props) {
             </Form.Group>
             <Form.Group className="mt-2">
               <Form.Label className="sidebar-header whiteColor">
-                {t("To Date")}
+                {t("To Date") + " *"}
               </Form.Label>
               <Form.Control
                 type="date"
@@ -456,6 +494,30 @@ export default function SidebarContent(props) {
         </div>
       );
     }
+  };
+
+  const handleVariableTypeChange = (selected) => {
+    const next = selected || [];
+    const hadAll = variableTypes.some((option) => option.value === "All");
+    const hasAll = next.some((option) => option.value === "All");
+    const coreValues = next
+      .map((option) => option.value)
+      .filter((value) => value !== "All");
+
+    let nextValues;
+    if (hasAll && !hadAll) {
+      nextValues = ["All"];
+    } else if (hasAll && coreValues.length > 0) {
+      nextValues = coreValues;
+    } else if (hasAll) {
+      nextValues = ["All"];
+    } else {
+      nextValues = coreValues;
+    }
+
+    setVariableTypes(
+      VARIABLE_TYPE_OPTIONS.filter((option) => nextValues.includes(option.value))
+    );
   };
 
   const pathname = window.location.pathname;
@@ -486,7 +548,7 @@ export default function SidebarContent(props) {
             <Form>
               <Form.Group controlId="exampleForm.SelectCustom mt-2">
                 <Form.Label className="sidebar-header whiteColor">
-                  {t("Period Type")}{" "}
+                  {t("Period Type") + " *"}
                 </Form.Label>
                 <Form.Control
                   as="select"
@@ -516,7 +578,7 @@ export default function SidebarContent(props) {
           <div>
             <Form>
               <Form.Group controlId="formOrg">
-                <Form.Label className="sidebar-header whiteColor">{t("Organization")}</Form.Label>
+                <Form.Label className="sidebar-header whiteColor">{t("Organization") + " *"}</Form.Label>
                 <div className="sidebardropdown organisationDiv">
                   <Dropdown className="dropdownset m-0">
                     <Dropdown.Toggle className="dropdownset">
@@ -567,6 +629,38 @@ export default function SidebarContent(props) {
               </Form.Group>
             </Form>
           </div>
+
+          {props.tab === "dataExport" && (
+            <div className="mt-3">
+              <Form>
+                <Form.Group controlId="formVariableType">
+                  <Form.Label className="sidebar-header whiteColor">
+                    {t("Variable Type") + " *"}
+                  </Form.Label>
+                  <Select
+                    classNamePrefix="variable-type-select"
+                    isMulti
+                    options={VARIABLE_TYPE_OPTIONS.map((option) => ({
+                      ...option,
+                      label: t(option.label),
+                    }))}
+                    value={variableTypes.map((option) => ({
+                      ...option,
+                      label: t(option.label),
+                    }))}
+                    onChange={handleVariableTypeChange}
+                    placeholder={t("Select Variable type")}
+                    closeMenuOnSelect={false}
+                    hideSelectedOptions={false}
+                    isClearable
+                    styles={variableTypeSelectStyles}
+                    menuPortalTarget={document.body}
+                    menuPosition="fixed"
+                  />
+                </Form.Group>
+              </Form>
+            </div>
+          )}
         </div>
       ) : (
         ""

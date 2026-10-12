@@ -53,6 +53,7 @@ function DataExport() {
         JSON.parse(sessionStorage.getItem("userData")).organisationUnits
     );
     const [selectedOrg, setSelectedOrg] = useState(null)
+    const [variableType, setVariableType] = useState("All");
     const [periodName, setPeriodName] = useState();
     const [periodType, setPeriodType] = useState("Yearly");
     const [isSidebarOpen, setSidebar] = useState(false);
@@ -81,7 +82,7 @@ function DataExport() {
         setSidebar(false);
     };
 
-    const applyFilter = (period, periodname, periodType, currentOrg) => {
+    const applyFilter = (period, periodname, periodType, currentOrg, appliedVariableType = "All") => {
         setFilterFlag(true);
 
 
@@ -96,6 +97,7 @@ function DataExport() {
         if(isArray(currentOrg)){
             setSelectedOrg(currentOrg[0].id)
         }
+        setVariableType(appliedVariableType ?? "All");
         // console.log(period);
         closeSidebar();
         //}, 800);
@@ -111,6 +113,7 @@ function DataExport() {
         setBreadcrumbOrg(defaultOrg);
         setFilterFlag(false);
         setSelectedOrg(null)
+        setVariableType("All");
         closeSidebar();
         //setCurrentMapKey(currentMapKey + 1);
     };
@@ -180,7 +183,8 @@ function DataExport() {
             filtertype: periodType ? periodType : "Monthly",
             protected: prop ? "true" : "false",
             ethDate: ethFlag ? "true" : "",
-            useruid: userData.id
+            useruid: userData.id,
+            corevariable: variableType === "All" ? "" : variableType
         }
 
         //let apiURL = "dashboardIndicator/dataexportnew"
