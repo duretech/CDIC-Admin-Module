@@ -730,7 +730,7 @@ const FacilityManagement = ({ props }) => {
                         setLevels([])
                       }}
                       type="button"
-                      title="Add Organization"
+                      title={t("Add Organization")}
                       className="btn btn-sm btn-primary addbtn mt-2 mr-2"
                     >
                       {" "}
