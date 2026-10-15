@@ -477,13 +477,6 @@ export default function SidebarContent(props) {
                 onChange={(e) => handleToDateChange(e.target.value)}
               />
             </Form.Group>
-            {/* Show selected range info */}
-            {fromDate && toDate && (
-              <p className="mt-2" style={{ color: "#fff", fontSize: "12px" }}>
-                {t("Selected")}: {fromDate.toISOString().split("T")[0]} to{" "}
-                {toDate.toISOString().split("T")[0]}
-              </p>
-            )}
             {/* Show warning if incomplete */}
             {(fromDate && !toDate) || (!fromDate && toDate) ? (
               <p className="mt-2" style={{ color: "#ffcc00", fontSize: "12px" }}>
@@ -519,6 +512,11 @@ export default function SidebarContent(props) {
       VARIABLE_TYPE_OPTIONS.filter((option) => nextValues.includes(option.value))
     );
   };
+
+  const datesMissing = periodType === "Date Range" && (!fromDate || !toDate);
+  const organizationMissing = props.tab === "dataExport" && !countryOrg?.[0]?.id;
+  const variableTypeMissing = props.tab === "dataExport" && variableTypes.length === 0;
+  const applyDisabled = datesMissing || organizationMissing || variableTypeMissing;
 
   const pathname = window.location.pathname;
 
@@ -670,12 +668,10 @@ export default function SidebarContent(props) {
         <button
           className="btn btn-primary resetfilterbtn applyfilterbtn"
           onClick={() => applyFilter()}
-           disabled={
-            periodType === "Date Range" && (!fromDate || !toDate)
-          }
+           disabled={applyDisabled}
           style={{
-            opacity: periodType === "Date Range" && (!fromDate || !toDate) ? 0.5 : 1,
-            cursor: periodType === "Date Range" && (!fromDate || !toDate) ? "not-allowed" : "pointer"
+            opacity: applyDisabled ? 0.5 : 1,
+            cursor: applyDisabled ? "not-allowed" : "pointer"
           }}
         >
           {t("Apply")}
