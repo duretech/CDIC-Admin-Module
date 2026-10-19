@@ -10,6 +10,7 @@ const Qrcode = React.lazy(() => import("../pages/QRcode/Qrcode"));
 const AdherenceCalendar = React.lazy(() => import("../pages/AdherenceCalendar/AdherenceCalendar"));
 const Alerts = React.lazy(() => import("../pages/Alerts/Alerts"));
 const Upload = React.lazy(() => import("../pages/Upload/Upload"));
+const ImportMapping = React.lazy(() => import("../pages/ImportMapping/ImportMapping"));
 const UploadLogs = React.lazy(() => import("../pages/UploadLogs/UploadLogs"));
 const ErrorAnalytics = React.lazy(() => import("../pages/ErrorAnalytics/ErrorAnalytics"));
 
@@ -56,6 +57,10 @@ const routes = [
   {
     path: "/upload",
     component: Upload,
+  },
+  {
+    path: "/importmapping",
+    component: ImportMapping,
   },
   {
     path: "/usermanagement",
