@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   attrDisplayName,
   generatedAttributes,
@@ -28,6 +29,7 @@ const StepSettings = ({
   onSave,
   onValidateWithoutSaving,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const [localError, setLocalError] = useState("");
   const [dateFormatsText, setDateFormatsText] = useState(
     (template.defaults?.dateFormats || []).join("\n")
@@ -106,11 +108,11 @@ const StepSettings = ({
 
   return (
     <div className="im-step">
-      <h5 className="mb-3">Settings &amp; save template</h5>
+      <h5 className="mb-3">{t("Settings & save template")}</h5>
 
       {(localError || apiError) && (
         <>
-          {localError && <Alert variant="danger">{localError}</Alert>}
+          {localError && <Alert variant="danger">{t(localError)}</Alert>}
           <ApiErrorAlert
             error={apiError?.error}
             details={apiError?.details}
@@ -120,7 +122,7 @@ const StepSettings = ({
       )}
 
       <Form.Group className="mb-3">
-        <Form.Label>Template name *</Form.Label>
+        <Form.Label>{t("Template name *")}</Form.Label>
         <Form.Control
           disabled={busy}
           value={template.name || ""}
@@ -129,7 +131,7 @@ const StepSettings = ({
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Description</Form.Label>
+        <Form.Label>{t("Description")}</Form.Label>
         <Form.Control
           as="textarea"
           rows={2}
@@ -140,13 +142,13 @@ const StepSettings = ({
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Patient identity</Form.Label>
+        <Form.Label>{t("Patient identity")}</Form.Label>
         <Form.Check
           type="radio"
           name="patientIdentity"
           id="identity-client-uid"
           disabled={busy}
-          label="Client UID"
+          label={t("Client UID")}
           checked={template.patientIdentity?.type === "CLIENT_UID"}
           onChange={() =>
             onChange({
@@ -160,7 +162,7 @@ const StepSettings = ({
           name="patientIdentity"
           id="identity-attribute"
           disabled={busy}
-          label="Unique attribute"
+          label={t("Unique attribute")}
           checked={template.patientIdentity?.type === "ATTRIBUTE"}
           onChange={() =>
             onChange({
@@ -177,7 +179,7 @@ const StepSettings = ({
           name="patientIdentity"
           id="identity-row-key"
           disabled={busy}
-          label="Row key (file only)"
+          label={t("Row key (file only)")}
           checked={
             !template.patientIdentity?.type ||
             template.patientIdentity?.type === "ROW_KEY"
@@ -190,11 +192,11 @@ const StepSettings = ({
           }
         />
         <Form.Text muted className="d-block mt-1">
-          {IDENTITY_HELP[template.patientIdentity?.type || "ROW_KEY"]}
+          {t(IDENTITY_HELP[template.patientIdentity?.type || "ROW_KEY"])}
         </Form.Text>
         {template.patientIdentity?.type === "ROW_KEY" && (
           <Alert variant="warning" className="mt-2 mb-0">
-            Re-uploading the same file will create duplicate patients.
+            {t("Re-uploading the same file will create duplicate patients.")}
           </Alert>
         )}
         {template.patientIdentity?.type === "ATTRIBUTE" && (
@@ -212,11 +214,11 @@ const StepSettings = ({
               })
             }
           >
-            <option value="">Select attribute</option>
+            <option value="">{t("Select attribute")}</option>
             {uniqueAttrs.map((a) => (
               <option key={a.id} value={a.id}>
-                {attrDisplayName(a)}
-                {a.unique ? " (unique)" : ""}
+                {t(attrDisplayName(a))}
+                {a.unique ? ` (${t("unique")})` : ""}
               </option>
             ))}
           </Form.Select>
@@ -224,7 +226,7 @@ const StepSettings = ({
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Default event status</Form.Label>
+        <Form.Label>{t("Default event status")}</Form.Label>
         <Form.Select
           disabled={busy}
           value={template.defaults?.eventStatus || "COMPLETED"}
@@ -238,14 +240,14 @@ const StepSettings = ({
             })
           }
         >
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="ACTIVE">ACTIVE</option>
+          <option value="COMPLETED">{t("COMPLETED")}</option>
+          <option value="ACTIVE">{t("ACTIVE")}</option>
         </Form.Select>
-        <Form.Text muted>Used when no Event status column is mapped.</Form.Text>
+        <Form.Text muted>{t("Used when no Event status column is mapped.")}</Form.Text>
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Extra date formats (optional, one per line)</Form.Label>
+        <Form.Label>{t("Extra date formats (optional, one per line)")}</Form.Label>
         <Form.Control
           as="textarea"
           rows={3}
@@ -263,38 +265,34 @@ const StepSettings = ({
           disabled={busy || generatedAttrs.length === 0}
           checked={autoGenerate}
           onChange={(e) => setAutoGenerate(e.target.checked)}
-          label="Auto-generate values for new patients"
+          label={t("Auto-generate values for new patients")}
         />
         {generatedAttrs.length > 0 ? (
           <Form.Text muted className="d-block mt-1">
-            New patients without a value in the file get a value generated by DHIS2 on import (not
-            during the dry run):{" "}
-            <strong>{generatedAttrs.map(attrDisplayName).join(", ")}</strong>
-            {generatedAttrs.some((a) => a.pattern) ? (
-              <>
-                {" "}
-                (pattern:{" "}
-                {generatedAttrs
+            {t(
+              "New patients without a value in the file get a value generated by DHIS2 on import (not during the dry run):"
+            )}{" "}
+            {generatedAttrs.map(attrDisplayName).join(", ")}
+            {generatedAttrs.some((a) => a.pattern)
+              ? ` (${t("pattern")}: ${generatedAttrs
                   .filter((a) => a.pattern)
                   .map((a) => `${attrDisplayName(a)} → ${a.pattern}`)
-                  .join("; ")}
-                )
-              </>
-            ) : null}
-            . Unchecked = values must come from the file.
+                  .join("; ")})`
+              : ""}
+            . {t("Unchecked = values must come from the file.")}
           </Form.Text>
         ) : (
           <Form.Text muted className="d-block mt-1">
-            This program has no auto-generated attributes.
+            {t("This program has no auto-generated attributes.")}
           </Form.Text>
         )}
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Random values (optional)</Form.Label>
+        <Form.Label>{t("Random values (optional)")}</Form.Label>
         <Form.Text muted className="d-block mb-2">
-          New patients without a value get <code>prefix + 8 random characters</code>. For CDIC use
-          the QR code attribute with prefix <code>dureProg_</code>.
+          {t("New patients without a value get")} <code>prefix + 8 random characters</code>.{" "}
+          {t("For CDIC use the QR code attribute with prefix")} <code>dureProg_</code>.
         </Form.Text>
         {randomEntries.map((row, index) => (
           <div className="im-random-row" key={`rand-${index}`}>
@@ -308,17 +306,17 @@ const StepSettings = ({
                 setRandomEntries(next);
               }}
             >
-              <option value="">Select attribute</option>
+              <option value="">{t("Select attribute")}</option>
               {randomableAttrs.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {attrDisplayName(a)}
+                  {t(attrDisplayName(a))}
                 </option>
               ))}
             </Form.Select>
             <Form.Control
               size="sm"
               disabled={busy}
-              placeholder="Prefix"
+              placeholder={t("Prefix")}
               value={row.prefix}
               onChange={(e) => {
                 const next = [...randomEntries];
@@ -332,7 +330,7 @@ const StepSettings = ({
               disabled={busy}
               onClick={() => setRandomEntries(randomEntries.filter((_, i) => i !== index))}
             >
-              Remove
+              {t("Remove")}
             </Button>
           </div>
         ))}
@@ -350,19 +348,19 @@ const StepSettings = ({
             ])
           }
         >
-          Add random value
+          {t("Add random value")}
         </Button>
       </Form.Group>
 
       <div className="im-step__actions">
         <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
-          Back
+          {t("Back")}
         </Button>
         <Button variant="outline-primary" disabled={busy} onClick={onValidateWithoutSaving}>
-          Validate without saving
+          {t("Validate without saving")}
         </Button>
         <Button className="nextbtn" disabled={busy} onClick={save}>
-          {isEditing ? "Update template" : "Save template"}
+          {isEditing ? t("Update template") : t("Save template")}
         </Button>
       </div>
     </div>

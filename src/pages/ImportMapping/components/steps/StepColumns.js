@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Badge, Button, Form } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   attrDisplayName,
   attributeFillBadge,
@@ -30,9 +31,9 @@ const decodeTarget = (value) => {
   return { type: "IGNORE" };
 };
 
-const confidenceLabel = (confidence) => {
-  if (confidence === "UID") return "Matched by id";
-  if (confidence === "NAME") return "Matched by name";
+const confidenceLabel = (confidence, t) => {
+  if (confidence === "UID") return t("Matched by id");
+  if (confidence === "NAME") return t("Matched by name");
   return "";
 };
 
@@ -45,6 +46,7 @@ const StepColumns = ({
   onBack,
   busy,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const usedSheets = useMemo(
     () => (template.sheets || []).filter((s) => s.role !== "IGNORE"),
     [template]
@@ -93,13 +95,13 @@ const StepColumns = ({
   }, [flatColumns]);
 
   const liveCheck = useMemo(() => {
-    const { errors: nextErrors, warnings: nextWarnings } = validateColumnsStep(template);
-    const mandatory = mandatoryMappingWarnings(template, programMeta);
+    const { errors: nextErrors, warnings: nextWarnings } = validateColumnsStep(template, t);
+    const mandatory = mandatoryMappingWarnings(template, programMeta, t);
     return {
       errors: nextErrors,
       warnings: [...nextWarnings, ...mandatory],
     };
-  }, [template, programMeta]);
+  }, [template, programMeta, t]);
 
   const coveredAttrs = useMemo(
     () => unmappedCoveredAttributes(template, programMeta),
@@ -140,14 +142,14 @@ const StepColumns = ({
   const renderColumnBlock = (row) => {
     const { sheet, stage, col, samples, duplicate } = row;
     const meta = getTargetMeta(col.target, programMeta, sheet.stageUid);
-    const hint = valueTypeHint(meta);
+    const hint = valueTypeHint(meta, t);
     const encoded = encodeTarget(col.target);
     const dateField = isDateTarget(col.target, programMeta);
     const isOrg = col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT";
     const systemOptions = (programMeta?.systemFields || []).filter(
       (f) => !(sheet.role === "REGISTRATION" && f.stageOnly)
     );
-    const matched = confidenceLabel(col.confidence);
+    const matched = confidenceLabel(col.confidence, t);
 
     return (
       <div
@@ -160,39 +162,41 @@ const StepColumns = ({
           <span className="im-map-block__sheet">{sheet.sheet}</span>
         </div>
         {samples && (
-          <div className="im-map-block__hint">Sample: {samples}</div>
+          <div className="im-map-block__hint">
+            {t("Sample")}: {samples}
+          </div>
         )}
         <div className="im-map-pair im-map-pair--column">
-          <label className="im-map-pair__from">Maps to</label>
+          <label className="im-map-pair__from">{t("Maps to")}</label>
           <Form.Select
             size="sm"
             disabled={busy}
             value={encoded}
             onChange={(e) => applyTarget(row, e.target.value)}
           >
-            <option value="IGNORE">Ignore</option>
-            <optgroup label="System fields">
+            <option value="IGNORE">{t("Ignore")}</option>
+            <optgroup label={t("System fields")}>
               {systemOptions.map((f) => (
                 <option key={f.field} value={`SYSTEM:${f.field}`}>
-                  {f.label}
+                  {f.label ? t(f.label) : ""}
                   {f.required ? " *" : ""}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Attributes">
+            <optgroup label={t("Attributes")}>
               {(programMeta?.attributes || []).map((a) => {
                 const fill = attributeFillBadge(a, template);
                 return (
                   <option key={a.id} value={`ATTRIBUTE:${a.id}`}>
-                    {attrDisplayName(a)}
+                    {t(attrDisplayName(a))}
                     {a.mandatory && !fill ? " *" : ""}
-                    {fill ? ` (${fill})` : ""}
+                    {fill ? ` (${t(fill)})` : ""}
                   </option>
                 );
               })}
             </optgroup>
             {sheet.role === "STAGE" && (
-              <optgroup label="Data elements">
+              <optgroup label={t("Data elements")}>
                 {(stage?.dataElements || []).map((d) => (
                   <option key={d.id} value={`DATA_ELEMENT:${d.id}`}>
                     {d.formName || d.name}
@@ -205,7 +209,9 @@ const StepColumns = ({
         </div>
         {hint && <div className="im-map-block__hint mt-2 mb-0">{hint}</div>}
         {duplicate && (
-          <div className="text-danger small mt-2">This target is mapped more than once on this sheet.</div>
+          <div className="text-danger small mt-2">
+            {t("This target is mapped more than once on this sheet.")}
+          </div>
         )}
         {isOrg && (
           <Form.Select
@@ -220,17 +226,17 @@ const StepColumns = ({
               })
             }
           >
-            <option value="AUTO">Org unit match: Auto</option>
-            <option value="UID">Org unit match: UID</option>
-            <option value="CODE">Org unit match: Code</option>
-            <option value="NAME">Org unit match: Name</option>
+            <option value="AUTO">{t("Org unit match: Auto")}</option>
+            <option value="UID">{t("Org unit match: UID")}</option>
+            <option value="CODE">{t("Org unit match: Code")}</option>
+            <option value="NAME">{t("Org unit match: Name")}</option>
           </Form.Select>
         )}
         {dateField && (
           <Form.Control
             size="sm"
             className="mt-2"
-            placeholder="Date format (optional), e.g. dd/MM/yyyy"
+            placeholder={t("Date format (optional), e.g. dd/MM/yyyy")}
             disabled={busy}
             value={col.dateFormat || ""}
             onChange={(e) =>
@@ -246,26 +252,31 @@ const StepColumns = ({
   };
 
   const ready = !liveCheck.errors.length;
+  const mappedSummary = () => {
+    const tail = t("You can continue, or review the mappings below.");
+    if (!mappedRows.length) {
+      return `${t("Required columns are mapped.")} ${tail}`;
+    }
+    const columnLabel = mappedRows.length === 1 ? t("column") : t("columns");
+    return `${t("Required columns are mapped")} (${mappedRows.length} ${columnLabel}). ${tail}`;
+  };
 
   return (
     <div className="im-step">
-      <h5 className="mb-1">Column mapping</h5>
+      <h5 className="mb-1">{t("Column mapping")}</h5>
       <p className="text-muted mb-3">
-        Suggested matches are filled in for you. Every used sheet needs a Patient ID column; every
-        stage sheet also needs an Event date.
+        {t(
+          "Suggested matches are filled in for you. Every used sheet needs a Patient ID column; every stage sheet also needs an Event date."
+        )}
       </p>
 
       {ready ? (
         <Alert variant="success" className="im-map-banner">
-          <strong>All set.</strong> Required columns are mapped
-          {mappedRows.length
-            ? ` (${mappedRows.length} column${mappedRows.length === 1 ? "" : "s"})`
-            : ""}
-          . You can continue, or review the mappings below.
+          <strong>{t("All set.")}</strong> {mappedSummary()}
         </Alert>
       ) : (
         <Alert variant="warning" className="im-map-banner">
-          <strong>Still needed:</strong>
+          <strong>{t("Still needed")}:</strong>
           <ul className="mb-0 mt-2">
             {liveCheck.errors.map((e, i) => (
               <li key={`live-${i}`}>{e}</li>
@@ -280,19 +291,21 @@ const StepColumns = ({
             const badge = attributeFillBadge(a, template);
             return (
               <span key={a.id} className="im-fill-badge me-2">
-                {attrDisplayName(a)}
+                {t(attrDisplayName(a))}
                 <Badge bg="secondary" className="ms-1">
-                  {badge}
+                  {badge ? t(badge) : ""}
                 </Badge>
               </span>
             );
           })}
           <div className="small mt-1 mb-0">
-            These mandatory attributes are not mapped; new patients get values automatically
             {template.defaults?.autoGenerate !== false
-              ? " (DHIS2 generate on import and/or random prefix)"
-              : " (random prefix)"}
-            .
+              ? t(
+                  "These mandatory attributes are not mapped; new patients get values automatically (DHIS2 generate on import and/or random prefix)."
+                )
+              : t(
+                  "These mandatory attributes are not mapped; new patients get values automatically (random prefix)."
+                )}
           </div>
         </Alert>
       )}
@@ -309,17 +322,18 @@ const StepColumns = ({
 
       {problemRows.length > 0 && (
         <section className="im-map-section">
-          <h6 className="im-map-section__title">Needs your attention</h6>
+          <h6 className="im-map-section__title">{t("Needs your attention")}</h6>
           {problemRows.map(renderColumnBlock)}
         </section>
       )}
 
       {!ready && ignoredRows.length > 0 && (
         <section className="im-map-section">
-          <h6 className="im-map-section__title">Unmapped columns</h6>
+          <h6 className="im-map-section__title">{t("Unmapped columns")}</h6>
           <p className="text-muted small">
-            Pick the Patient ID / Event date columns from this list, or open mapped columns below to
-            change a suggestion.
+            {t(
+              "Pick the Patient ID / Event date columns from this list, or open mapped columns below to change a suggestion."
+            )}
           </p>
           {ignoredRows.map(renderColumnBlock)}
         </section>
@@ -332,7 +346,7 @@ const StepColumns = ({
             className="im-map-toggle"
             onClick={() => setShowMapped((v) => !v)}
           >
-            {showMapped ? "Hide" : "Show"} mapped columns ({mappedRows.length})
+            {showMapped ? t("Hide") : t("Show")} {t("mapped columns")} ({mappedRows.length})
           </button>
           {showMapped && mappedRows.map(renderColumnBlock)}
         </section>
@@ -345,13 +359,14 @@ const StepColumns = ({
             className="im-map-toggle"
             onClick={() => setShowIgnored((v) => !v)}
           >
-            {showIgnored ? "Hide" : "Show"} ignored columns ({ignoredRows.length})
+            {showIgnored ? t("Hide") : t("Show")} {t("ignored columns")} ({ignoredRows.length})
           </button>
           {showIgnored && (
             <div className="im-map-quiet-list">
               <p className="text-muted small mb-2">
-                These Excel columns will not be imported. Expand a row below only if you want to map
-                one of them.
+                {t(
+                  "These Excel columns will not be imported. Expand a row below only if you want to map one of them."
+                )}
               </p>
               {ignoredRows.map(renderColumnBlock)}
             </div>
@@ -361,18 +376,14 @@ const StepColumns = ({
 
       <div className="im-step__actions">
         <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
-          Back
+          {t("Back")}
         </Button>
         <Button className="nextbtn" disabled={busy} onClick={continueNext}>
-          {ready ? (
-            <>
-              Next
-              <Badge bg="light" text="dark" className="ms-2">
-                Ready
-              </Badge>
-            </>
-          ) : (
-            "Next"
+          {t("Next")}
+          {ready && (
+            <Badge bg="light" text="dark" className="ms-2">
+              {t("Ready")}
+            </Badge>
           )}
         </Button>
       </div>

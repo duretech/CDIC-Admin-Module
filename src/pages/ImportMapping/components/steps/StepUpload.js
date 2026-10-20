@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import ApiErrorAlert from "../ApiErrorAlert";
 
 const StepUpload = ({
@@ -16,6 +17,7 @@ const StepUpload = ({
   onMapManually,
   editingTemplateName,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const inputRef = useRef(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [localName, setLocalName] = useState(fileName || "");
@@ -36,22 +38,22 @@ const StepUpload = ({
 
   return (
     <div className="im-step">
-      <h5 className="mb-3">Upload file</h5>
+      <h5 className="mb-3">{t("Upload file")}</h5>
       {editingTemplateName && (
         <Alert variant="info">
-          Editing template <strong>{editingTemplateName}</strong>. Upload a file with the same
-          layout to continue mapping.
+          {t("Editing template")} <strong>{editingTemplateName}</strong>.{" "}
+          {t("Upload a file with the same layout to continue mapping.")}
         </Alert>
       )}
       <Form.Group className="mb-3">
-        <Form.Label>Program</Form.Label>
+        <Form.Label>{t("Program")}</Form.Label>
         <div className="im-program-label">
-          {programName || programId || "Program not available for this user"}
+          {programName || programId || t("Program not available for this user")}
         </div>
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Excel file *</Form.Label>
+        <Form.Label>{t("Excel file *")}</Form.Label>
         <div className="im-file-row">
           <Form.Control
             ref={inputRef}
@@ -62,11 +64,15 @@ const StepUpload = ({
           />
           {localName && (
             <Button variant="outline-secondary" size="sm" disabled={busy} onClick={clearFile}>
-              Clear
+              {t("Clear")}
             </Button>
           )}
         </div>
-        {localName && <small className="text-muted">Selected: {localName}</small>}
+        {localName && (
+          <small className="text-muted">
+            {t("Selected")}: {localName}
+          </small>
+        )}
       </Form.Group>
 
       <ApiErrorAlert
@@ -77,7 +83,7 @@ const StepUpload = ({
 
       {alignWarnings?.length > 0 && (
         <Alert variant="warning">
-          <div className="fw-semibold mb-1">Template / file differences</div>
+          <div className="fw-semibold mb-1">{t("Template / file differences")}</div>
           <ul className="mb-0">
             {alignWarnings.map((w, i) => (
               <li key={`${w}-${i}`}>{w}</li>
@@ -88,22 +94,22 @@ const StepUpload = ({
 
       {matchingTemplates?.length > 0 && (
         <Alert variant="success" className="im-match-box">
-          <div className="fw-semibold mb-2">This file matches a saved template</div>
+          <div className="fw-semibold mb-2">{t("This file matches a saved template")}</div>
           {matchingTemplates.length === 1 ? (
             <p className="mb-2">
-              Matched template: <strong>{matchingTemplates[0].name}</strong>
+              {t("Matched template:")} <strong>{matchingTemplates[0].name}</strong>
             </p>
           ) : (
             <Form.Group className="mb-2">
-              <Form.Label>Choose template</Form.Label>
+              <Form.Label>{t("Choose template")}</Form.Label>
               <Form.Select
                 value={pickedMatch || matchingTemplates[0].key}
                 onChange={(e) => setPickedMatch(e.target.value)}
                 disabled={busy}
               >
-                {matchingTemplates.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.name}
+                {matchingTemplates.map((match) => (
+                  <option key={match.key} value={match.key}>
+                    {match.name}
                   </option>
                 ))}
               </Form.Select>
@@ -117,10 +123,10 @@ const StepUpload = ({
                 onUseTemplate(pickedMatch || matchingTemplates[0].key)
               }
             >
-              Use template
+              {t("Use template")}
             </Button>
             <Button variant="outline-secondary" disabled={busy} onClick={onMapManually}>
-              Map manually
+              {t("Map manually")}
             </Button>
           </div>
         </Alert>
@@ -132,7 +138,7 @@ const StepUpload = ({
           disabled={busy || !programId || !selectedFile}
           onClick={() => onSubmitFile(selectedFile)}
         >
-          Continue
+          {t("Continue")}
         </Button>
       </div>
     </div>

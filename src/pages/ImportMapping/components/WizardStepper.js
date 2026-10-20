@@ -1,7 +1,9 @@
 import React from "react";
+import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
 import { WIZARD_STEPS, STEP } from "../importMappingUtils";
 
 const WizardStepper = ({ current, onJump, maxReached }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const visible = WIZARD_STEPS.filter((s) => s.id !== STEP.RESULT || current === STEP.RESULT);
   return (
     <ol className="im-stepper">
@@ -26,7 +28,7 @@ const WizardStepper = ({ current, onJump, maxReached }) => {
               onClick={() => onJump(step.id)}
             >
               <span className="im-stepper__num">{index + 1}</span>
-              <span className="im-stepper__label">{step.label}</span>
+              <span className="im-stepper__label">{t(step.label)}</span>
             </button>
           </li>
         );
