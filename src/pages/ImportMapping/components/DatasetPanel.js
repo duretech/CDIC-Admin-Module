@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import { Button } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
 
 const DatasetPanel = ({ dataset }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const [showValues, setShowValues] = useState(false);
 
   if (!dataset || typeof dataset !== "object") {
     return (
       <div className="im-dataset im-dataset--missing">
-        <span className="im-dataset__badge">Dataset</span>
-        Dataset not updated because the tracker upload failed
+        <span className="im-dataset__badge">{t("Dataset")}</span>
+        {t("Dataset not updated because the tracker upload failed")}
       </div>
     );
   }
@@ -32,17 +34,19 @@ const DatasetPanel = ({ dataset }) => {
 
   let summary = "";
   if (status === "SUCCESS") {
-    summary = `Dataset updated for period ${dataset.period || ""}: ${dataset.recordsCounted ?? 0} new patients counted`;
+    summary = `${t("Dataset updated for period")} ${dataset.period || ""}: ${
+      dataset.recordsCounted ?? 0
+    } ${t("new patients counted")}`;
   } else if (status === "WARNING") {
     summary = dataset.period
-      ? `Dataset partially updated for period ${dataset.period}`
-      : "Dataset partially updated";
+      ? `${t("Dataset partially updated for period")} ${dataset.period}`
+      : t("Dataset partially updated");
   } else if (status === "ERROR") {
-    summary = "Dataset not updated";
+    summary = t("Dataset not updated");
   } else if (status === "SKIPPED") {
-    summary = dataset.message || "Dataset update skipped";
+    summary = dataset.message || t("Dataset update skipped");
   } else {
-    summary = dataset.message || "Dataset update failed";
+    summary = dataset.message || t("Dataset update failed");
   }
 
   const showMessage =
@@ -52,12 +56,12 @@ const DatasetPanel = ({ dataset }) => {
     <div className={`im-dataset im-dataset--${tone}`}>
       <div className="mb-2">
         <span className="im-dataset__badge">{known ? status : dataset.status || "ERROR"}</span>
-        <strong>Dataset update</strong>
+        <strong>{t("Dataset update")}</strong>
       </div>
       <p className="mb-2">{summary}</p>
       {status === "SUCCESS" && importCount && (
         <p className="mb-2">
-          Imported {importCount.imported ?? 0}, updated {importCount.updated ?? 0}
+          {t("Imported")} {importCount.imported ?? 0}, {t("updated")} {importCount.updated ?? 0}
         </p>
       )}
       {showMessage && (status === "ERROR" || status === "WARNING" || !known) && (
@@ -75,17 +79,17 @@ const DatasetPanel = ({ dataset }) => {
       {dataValues.length > 0 && (
         <div className="mt-2">
           <Button variant="link" className="p-0" onClick={() => setShowValues((v) => !v)}>
-            {showValues ? "Hide values pushed" : "Show values pushed"}
+            {showValues ? t("Hide values pushed") : t("Show values pushed")}
           </Button>
           {showValues && (
             <div className="table-responsive mt-2">
               <table className="table table-sm table-bordered bg-white mb-0">
                 <thead>
                   <tr>
-                    <th>Data element</th>
-                    <th>Category option combo</th>
-                    <th>Org unit</th>
-                    <th>Value</th>
+                    <th>{t("Data element")}</th>
+                    <th>{t("Category option combo")}</th>
+                    <th>{t("Org unit")}</th>
+                    <th>{t("Value")}</th>
                   </tr>
                 </thead>
                 <tbody>

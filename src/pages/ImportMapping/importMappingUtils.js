@@ -104,14 +104,17 @@ export const attributeFillBadge = (attr, template) => {
   return null;
 };
 
-export const cloneTemplateForDuplicate = (template) => {
+const translate = (t, key) => (typeof t === "function" ? t(key) : key);
+
+export const cloneTemplateForDuplicate = (template, t) => {
   const copy = JSON.parse(JSON.stringify(template || {}));
   delete copy.key;
   delete copy.createdAt;
   delete copy.createdBy;
   delete copy.updatedAt;
   delete copy.updatedBy;
-  copy.name = `${copy.name || "Template"} (copy)`;
+  const base = copy.name || translate(t, "Template");
+  copy.name = `${base} (${translate(t, "copy")})`;
   return copy;
 };
 
@@ -175,18 +178,18 @@ export const getTargetMeta = (target, programMeta, stageUid) => {
   return null;
 };
 
-export const valueTypeHint = (meta) => {
+export const valueTypeHint = (meta, t) => {
   if (!meta) return "";
   if (meta.optionSet?.options) {
-    return `Option set (${meta.optionSet.options.length})`;
+    return `${translate(t, "Option set")} (${meta.optionSet.options.length})`;
   }
   const vt = meta.valueType;
-  if (vt === "BOOLEAN" || vt === "TRUE_ONLY") return "Yes/No";
+  if (vt === "BOOLEAN" || vt === "TRUE_ONLY") return translate(t, "Yes/No");
   if (vt === "NUMBER" || vt === "INTEGER" || vt === "INTEGER_POSITIVE" || vt === "INTEGER_ZERO_OR_POSITIVE") {
-    return "Number";
+    return translate(t, "Number");
   }
-  if (vt === "DATE" || vt === "DATETIME" || vt === "AGE") return "Date";
-  if (vt === "TEXT" || vt === "LONG_TEXT") return "Text";
+  if (vt === "DATE" || vt === "DATETIME" || vt === "AGE") return translate(t, "Date");
+  if (vt === "TEXT" || vt === "LONG_TEXT") return translate(t, "Text");
   return vt || "";
 };
 
@@ -264,7 +267,7 @@ export const mergeSuggestOntoInspect = (suggestTemplate, inspect) => {
   return draft;
 };
 
-export const alignTemplateToInspect = (template, inspect) => {
+export const alignTemplateToInspect = (template, inspect, t) => {
   const aligned = JSON.parse(JSON.stringify(template || emptyTemplate()));
   const warnings = [];
   const inspectSheets = inspect?.sheets || [];
@@ -272,7 +275,9 @@ export const alignTemplateToInspect = (template, inspect) => {
   aligned.sheets.forEach((sheet) => {
     const match = findInspectSheet(inspect, sheet.sheet);
     if (!match) {
-      warnings.push(`Sheet '${sheet.sheet}' is in the template but not in the file`);
+      warnings.push(
+        `${translate(t, "Sheet")} '${sheet.sheet}' ${translate(t, "is in the template but not in the file")}`
+      );
       return;
     }
     const fileHeaders = new Set(
@@ -285,7 +290,7 @@ export const alignTemplateToInspect = (template, inspect) => {
       );
       if (!found) {
         warnings.push(
-          `Sheet '${sheet.sheet}': column '${col.header}' is in the template but not in the file`
+          `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "column")} '${col.header}' ${translate(t, "is in the template but not in the file")}`
         );
       }
     });
@@ -317,19 +322,23 @@ export const alignTemplateToInspect = (template, inspect) => {
   return { template: aligned, warnings };
 };
 
-export const validateSheetsStep = (template) => {
+export const validateSheetsStep = (template, t) => {
   const errors = [];
   const used = (template.sheets || []).filter((s) => s.role !== "IGNORE");
-  if (!used.length) errors.push("Select at least one sheet that is not ignored");
+  if (!used.length) {
+    errors.push(translate(t, "Select at least one sheet that is not ignored"));
+  }
   used.forEach((sheet) => {
     if (sheet.role === "STAGE" && !sheet.stageUid) {
-      errors.push(`Sheet '${sheet.sheet}': choose a program stage`);
+      errors.push(
+        `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "choose a program stage")}`
+      );
     }
   });
   return errors;
 };
 
-export const validateColumnsStep = (template) => {
+export const validateColumnsStep = (template, t) => {
   const errors = [];
   const warnings = [];
   (template.sheets || [])
@@ -341,7 +350,7 @@ export const validateColumnsStep = (template) => {
       );
       if (patientIds.length !== 1) {
         errors.push(
-          `Sheet '${sheet.sheet}': map exactly one column to Patient ID (found ${patientIds.length})`
+          `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "map exactly one column to Patient ID")} (${translate(t, "found")} ${patientIds.length})`
         );
       }
       if (sheet.role === "STAGE") {
@@ -350,7 +359,7 @@ export const validateColumnsStep = (template) => {
         );
         if (eventDates.length !== 1) {
           errors.push(
-            `Sheet '${sheet.sheet}': map exactly one column to Event date (found ${eventDates.length})`
+            `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "map exactly one column to Event date")} (${translate(t, "found")} ${eventDates.length})`
           );
         }
       }
@@ -364,7 +373,7 @@ export const validateColumnsStep = (template) => {
       Object.entries(systemCounts).forEach(([field, count]) => {
         if (count > 1) {
           errors.push(
-            `Sheet '${sheet.sheet}': system field ${field} is mapped more than once`
+            `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "system field")} ${field} ${translate(t, "is mapped more than once")}`
           );
         }
       });
@@ -378,7 +387,7 @@ export const validateColumnsStep = (template) => {
       Object.entries(otherCounts).forEach(([key, count]) => {
         if (count > 1) {
           warnings.push(
-            `Sheet '${sheet.sheet}': ${key} is mapped more than once`
+            `${translate(t, "Sheet")} '${sheet.sheet}': ${key} ${translate(t, "is mapped more than once")}`
           );
         }
       });
@@ -386,7 +395,7 @@ export const validateColumnsStep = (template) => {
   return { errors, warnings };
 };
 
-export const mandatoryMappingWarnings = (template, programMeta) => {
+export const mandatoryMappingWarnings = (template, programMeta, t) => {
   const warnings = [];
   if (!programMeta) return warnings;
   const mappedAttr = new Set();
@@ -411,7 +420,7 @@ export const mandatoryMappingWarnings = (template, programMeta) => {
     .forEach((a) => {
       if (!mappedAttr.has(a.id)) {
         warnings.push(
-          `Mandatory attribute '${attrDisplayName(a)}' is not mapped`
+          `${translate(t, "Mandatory attribute")} '${translate(t,attrDisplayName(a))}' ${translate(t, "is not mapped")}`
         );
       }
     });
@@ -423,7 +432,7 @@ export const mandatoryMappingWarnings = (template, programMeta) => {
       .forEach((d) => {
         if (!mappedDeByStage[stageUid]?.has(d.id)) {
           warnings.push(
-            `Compulsory data element '${d.formName || d.name}' on stage '${stage.name}' is not mapped`
+            `${translate(t, "Compulsory data element")} '${d.formName || d.name}' ${translate(t, "on stage")} '${stage.name}' ${translate(t, "is not mapped")}`
           );
         }
       });
@@ -521,21 +530,29 @@ export const canImportFromResult = (result) => {
   return (patients.new || 0) + (patients.existing || 0) > 0;
 };
 
-export const formatGeneratedValuesSummary = (generatedValues) => {
+export const formatGeneratedValuesSummary = (generatedValues, t) => {
   const list = Array.isArray(generatedValues) ? generatedValues : [];
   if (!list.length) return "";
   return list
     .map((item) => {
-      const name = item.name || item.attribute || "Attribute";
+      const name = item.name || item.attribute || translate(t, "Attribute");
       const count = item.count ?? 0;
       if (item.mode === "WILL_BE_GENERATED") {
-        return `${name} will be generated for ${count} new patient${count === 1 ? "" : "s"} on import`;
+        const patientLabel =
+          count === 1
+            ? translate(t, "new patient on import")
+            : translate(t, "new patients on import");
+        return `${name} ${translate(t, "will be generated for")} ${count} ${patientLabel}`;
       }
       if (item.mode === "GENERATED") {
-        return `${name}: ${count} value${count === 1 ? "" : "s"} generated`;
+        const valueLabel =
+          count === 1 ? translate(t, "value generated") : translate(t, "values generated");
+        return `${name}: ${count} ${valueLabel}`;
       }
       if (item.mode === "RANDOM") {
-        return `${name}: ${count} random value${count === 1 ? "" : "s"}`;
+        const valueLabel =
+          count === 1 ? translate(t, "random value") : translate(t, "random values");
+        return `${name}: ${count} ${valueLabel}`;
       }
       return `${name}: ${count}`;
     })

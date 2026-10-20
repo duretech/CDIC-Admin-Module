@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Badge, Button, Form, Table } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   countIgnoredGeneratedErrors,
   filterImportErrors,
@@ -25,6 +26,7 @@ const StepImportResult = ({
   onClearError,
   onNewImport,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const [sheetFilter, setSheetFilter] = useState("");
 
   const visibleErrors = useMemo(
@@ -36,8 +38,8 @@ const StepImportResult = ({
     [result, programMeta, template]
   );
   const generatedSummary = useMemo(
-    () => formatGeneratedValuesSummary(result?.generatedValues),
-    [result]
+    () => formatGeneratedValuesSummary(result?.generatedValues, t),
+    [result, t]
   );
 
   const sheets = useMemo(() => {
@@ -61,7 +63,7 @@ const StepImportResult = ({
         />
         <div className="im-step__actions">
           <Button className="nextbtn" disabled={busy} onClick={onNewImport}>
-            New import
+            {t("New import")}
           </Button>
         </div>
       </div>
@@ -77,7 +79,7 @@ const StepImportResult = ({
 
   return (
     <div className="im-step">
-      <h5 className="mb-3">Import result</h5>
+      <h5 className="mb-3">{t("Import result")}</h5>
 
       <ApiErrorAlert
         error={apiError?.error}
@@ -86,51 +88,53 @@ const StepImportResult = ({
       />
 
       <Alert variant={statusVariant(result.status)} className="d-flex align-items-center gap-2">
-        <Badge bg={statusVariant(result.status)}>{result.status}</Badge>
+        <Badge bg={statusVariant(result.status)}>{t(result.status)}</Badge>
         <span>
-          Mode {result.mode || "IMPORT"} — {result.rowsRead ?? 0} rows read,{" "}
-          {result.rowsWithErrors ?? 0} with errors
+          {t("Mode")} {t(result.mode) || t("IMPORT")} — {result.rowsRead ?? 0} {t("rows read")},{" "}
+          {result.rowsWithErrors ?? 0} {t("with errors")}
         </span>
       </Alert>
 
       {generatedSummary && (
         <Alert variant="info" className="mb-3">
-          {generatedSummary}.
+          {t(generatedSummary)}.
         </Alert>
       )}
 
       {ignoredGeneratedCount > 0 && (
         <Alert variant="info" className="mb-3">
-          {ignoredGeneratedCount} auto-generate / random-value message
-          {ignoredGeneratedCount === 1 ? "" : "s"} hidden.
+          {ignoredGeneratedCount}{" "}
+          {ignoredGeneratedCount === 1
+            ? t("auto-generate / random-value message hidden.")
+            : t("auto-generate / random-value messages hidden.")}
         </Alert>
       )}
 
       <div className="im-summary-grid">
         <div className="im-summary-card">
-          <div className="im-summary-card__label">Patients</div>
+          <div className="im-summary-card__label">{t("Patients")}</div>
           <div className="im-summary-card__value">
-            {patients.new ?? 0} new / {patients.existing ?? 0} existing /{" "}
-            {patients.rejected ?? 0} rejected
+            {patients.new ?? 0} {t("new")} / {patients.existing ?? 0} {t("existing")} /{" "}
+            {patients.rejected ?? 0} {t("rejected")}
           </div>
         </div>
         <div className="im-summary-card">
-          <div className="im-summary-card__label">Events</div>
+          <div className="im-summary-card__label">{t("Events")}</div>
           <div className="im-summary-card__value">
-            {events.valid ?? 0} valid / {events.rejected ?? 0} rejected
+            {events.valid ?? 0} {t("valid")} / {events.rejected ?? 0} {t("rejected")}
           </div>
         </div>
       </div>
 
-      <h6 className="mt-3">DHIS2 counts</h6>
+      <h6 className="mt-3">{t("DHIS2 counts")}</h6>
       <div className="table-responsive mb-3">
         <Table size="sm" bordered className="mb-0">
           <thead>
             <tr>
-              <th>Type</th>
-              <th>Created</th>
-              <th>Updated</th>
-              <th>Ignored</th>
+              <th>{t("Type")}</th>
+              <th>{t("Created")}</th>
+              <th>{t("Updated")}</th>
+              <th>{t("Ignored")}</th>
             </tr>
           </thead>
           <tbody>
@@ -153,13 +157,13 @@ const StepImportResult = ({
 
       <div className="d-flex flex-wrap gap-2 align-items-end mb-2 mt-3">
         <Form.Group className="mb-0">
-          <Form.Label className="small mb-1">Filter by sheet</Form.Label>
+          <Form.Label className="small mb-1">{t("Filter by sheet")}</Form.Label>
           <Form.Select
             size="sm"
             value={sheetFilter}
             onChange={(e) => setSheetFilter(e.target.value)}
           >
-            <option value="">All sheets</option>
+            <option value="">{t("All sheets")}</option>
             {sheets.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -174,14 +178,14 @@ const StepImportResult = ({
             target="_blank"
             rel="noreferrer"
           >
-            Download error file
+            {t("Download error file")}
           </a>
         )}
       </div>
 
       {truncated && (
         <div className="text-muted small mb-2">
-          Showing {(result.errors || []).length} of {result.errorCount} errors
+          {t("Showing")} {(result.errors || []).length} {t("of")} {result.errorCount} {t("errors")}
         </div>
       )}
 
@@ -189,18 +193,18 @@ const StepImportResult = ({
         <Table size="sm" bordered hover className="mb-0">
           <thead>
             <tr>
-              <th>Sheet</th>
-              <th>Row</th>
-              <th>Column</th>
-              <th>Value</th>
-              <th>Message</th>
+              <th>{t("Sheet")}</th>
+              <th>{t("Row")}</th>
+              <th>{t("Column")}</th>
+              <th>{t("Value")}</th>
+              <th>{t("Message")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="text-muted">
-                  No errors
+                  {t("No errors")}
                 </td>
               </tr>
             )}
@@ -219,7 +223,7 @@ const StepImportResult = ({
 
       <div className="im-step__actions">
         <Button className="nextbtn" disabled={busy} onClick={onNewImport}>
-          New import
+          {t("New import")}
         </Button>
       </div>
     </div>

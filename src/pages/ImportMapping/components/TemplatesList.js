@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, Table } from "react-bootstrap";
 import swal from "sweetalert";
+import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
 import { deleteTemplate, listTemplates, parseApiError } from "../importMappingApi";
 import ApiErrorAlert from "./ApiErrorAlert";
 
@@ -21,6 +22,7 @@ const TemplatesList = ({
   onDuplicate,
   busy,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
@@ -45,10 +47,10 @@ const TemplatesList = ({
 
   const handleDelete = (row) => {
     swal({
-      title: "Delete template?",
-      text: `Delete "${row.name}"? This cannot be undone.`,
+      title: t("Delete template?"),
+      text: `${t("Delete")} "${t(row.name)}"? ${t("This cannot be undone.")}`,
       icon: "warning",
-      buttons: ["Cancel", "Delete"],
+      buttons: [t("Cancel"), t("Delete")],
       dangerMode: true,
     }).then((ok) => {
       if (!ok) return;
@@ -66,25 +68,25 @@ const TemplatesList = ({
     <div className="im-panel">
       <div className="im-panel__header">
         <div>
-          <h4 className="mb-1">Import templates</h4>
+          <h4 className="mb-1">{t("Import templates")}</h4>
           <p className="text-muted mb-0">
-            Save Excel layouts as templates, then validate and import into a tracker program.
+            {t("Save Excel layouts as templates, then validate and import into a tracker program.")}
           </p>
         </div>
         <Button className="nextbtn" disabled={busy || loading || !programId} onClick={onNewImport}>
-          New import
+          {t("New import")}
         </Button>
       </div>
 
       <div className="im-toolbar">
         <div className="im-toolbar__field mb-0">
-          <div className="form-label mb-1">Program</div>
+          <div className="form-label mb-1">{t("Program")}</div>
           <div className="im-program-label">
-            {programName || programId || "Program not available for this user"}
+            {programName || programId || t("Program not available for this user")}
           </div>
         </div>
         <Button variant="outline-secondary" disabled={busy || loading || !programId} onClick={load}>
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
@@ -98,33 +100,33 @@ const TemplatesList = ({
         <Table hover className="im-table mb-0">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Program</th>
-              <th>Sheets</th>
-              <th>Updated at</th>
-              <th>Updated by</th>
-              <th>Actions</th>
+              <th>{t("Name")}</th>
+              <th>{t("Program")}</th>
+              <th>{t("Sheets")}</th>
+              <th>{t("Updated at")}</th>
+              <th>{t("Updated by")}</th>
+              <th>{t("Actions")}</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
                 <td colSpan={6} className="text-muted">
-                  Loading templates…
+                  {t("Loading templates…")}
                 </td>
               </tr>
             )}
             {!loading && !programId && (
               <tr>
                 <td colSpan={6} className="text-muted">
-                  Program is not available for this user.
+                  {t("Program is not available for this user.")}
                 </td>
               </tr>
             )}
             {!loading && programId && templates.length === 0 && (
               <tr>
                 <td colSpan={6} className="text-muted">
-                  No templates yet. Start a new import to create one.
+                  {t("No templates yet. Start a new import to create one.")}
                 </td>
               </tr>
             )}
@@ -148,7 +150,7 @@ const TemplatesList = ({
                       disabled={busy}
                       onClick={() => onEdit(row.key)}
                     >
-                      Edit
+                      {t("Edit")}
                     </Button>
                     <Button
                       size="sm"
@@ -156,7 +158,7 @@ const TemplatesList = ({
                       disabled={busy}
                       onClick={() => onDuplicate(row.key)}
                     >
-                      Duplicate
+                      {t("Duplicate")}
                     </Button>
                     <Button
                       size="sm"
@@ -164,7 +166,7 @@ const TemplatesList = ({
                       disabled={busy}
                       onClick={() => handleDelete(row)}
                     >
-                      Delete
+                      {t("Delete")}
                     </Button>
                   </td>
                 </tr>

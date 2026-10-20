@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Badge, Button, Form } from "react-bootstrap";
+import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import { columnsNeedingValues, suggestValueMapEntry } from "../../importMappingUtils";
 
 const selectValue = (valueMap, fileValue) => {
@@ -26,6 +27,7 @@ const StepValues = ({
   onBack,
   busy,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const rows = useMemo(
     () => columnsNeedingValues(template, programMeta, inspect),
     [template, programMeta, inspect]
@@ -90,23 +92,34 @@ const StepValues = ({
     onChange({ ...template, sheets });
   };
 
+  const mappedSummary = () => {
+    const tail = t("You can continue, or review the mappings below.");
+    if (!done.length) {
+      return `${t("Every value found in the file is mapped.")} ${tail}`;
+    }
+    const columnLabel = done.length === 1 ? t("column") : t("columns");
+    return `${t("Every value found in the file is mapped")} (${done.length} ${columnLabel}). ${tail}`;
+  };
+
   const renderMappingBlock = (row, editable) => {
     const isBool =
       row.meta?.valueType === "BOOLEAN" || row.meta?.valueType === "TRUE_ONLY";
     const options = row.meta?.optionSet?.options || [];
     const valueMap = row.column.valueMap || {};
-    const targetLabel = row.meta?.formName || row.meta?.name || row.meta?.label || "Target";
+    const targetLabel = row.meta?.formName || row.meta?.name || row.meta?.label || t("Target");
 
     return (
       <div className="im-map-block" key={`${row.sheet}-${row.column.header}`}>
         <div className="im-map-block__label">
           <span className="im-map-block__field">{row.column.header}</span>
-          <span className="im-map-block__target">maps to {targetLabel}</span>
+          <span className="im-map-block__target">
+            {t("maps to")} {targetLabel}
+          </span>
           {row.sheet && <span className="im-map-block__sheet">{row.sheet}</span>}
         </div>
         {row.moreValues && (
           <div className="im-map-block__hint">
-            Showing first 50 values; others match by option code/name.
+            {t("Showing first 50 values; others match by option code/name.")}
           </div>
         )}
         <div className="im-map-list">
@@ -116,11 +129,11 @@ const StepValues = ({
               const code = valueMap[value];
               const optName =
                 code === ""
-                  ? "skipped"
+                  ? t("skipped")
                   : isBool
                     ? code === "true"
-                      ? "Yes"
-                      : "No"
+                      ? t("Yes")
+                      : t("No")
                     : options.find((o) => o.code === code)?.name || code;
               return (
                 <div className="im-map-pair im-map-pair--done" key={`${row.column.header}-${value}`}>
@@ -147,12 +160,12 @@ const StepValues = ({
                     }
                   }}
                 >
-                  <option value="__unset__">Choose…</option>
-                  <option value="__skip__">Skip this value</option>
+                  <option value="__unset__">{t("Choose…")}</option>
+                  <option value="__skip__">{t("Skip this value")}</option>
                   {isBool ? (
                     <>
-                      <option value="true">Yes</option>
-                      <option value="false">No</option>
+                      <option value="true">{t("Yes")}</option>
+                      <option value="false">{t("No")}</option>
                     </>
                   ) : (
                     options.map((opt) => (
@@ -173,16 +186,16 @@ const StepValues = ({
   if (!rows.length) {
     return (
       <div className="im-step">
-        <h5 className="mb-2">Value mapping</h5>
+        <h5 className="mb-2">{t("Value mapping")}</h5>
         <Alert variant="success" className="mb-0">
-          Nothing to map here. No option-set or Yes/No columns were used.
+          {t("Nothing to map here. No option-set or Yes/No columns were used.")}
         </Alert>
         <div className="im-step__actions">
           <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
-            Back
+            {t("Back")}
           </Button>
           <Button className="nextbtn" disabled={busy} onClick={onNext}>
-            Next
+            {t("Next")}
           </Button>
         </div>
       </div>
@@ -191,28 +204,31 @@ const StepValues = ({
 
   return (
     <div className="im-step">
-      <h5 className="mb-1">Value mapping</h5>
+      <h5 className="mb-1">{t("Value mapping")}</h5>
       <p className="text-muted mb-3">
-        Match Excel values to the program&apos;s options. Suggested matches are filled in for you —
-        only change what looks wrong.
+        {t(
+          "Match Excel values to the program's options. Suggested matches are filled in for you — only change what looks wrong."
+        )}
       </p>
 
       {needsAction.length === 0 ? (
         <Alert variant="success" className="im-map-banner">
-          <strong>All set.</strong> Every value found in the file is mapped
-          {done.length ? ` (${done.length} column${done.length === 1 ? "" : "s"})` : ""}.
-          You can continue, or review the mappings below.
+          <strong>{t("All set.")}</strong> {mappedSummary()}
         </Alert>
       ) : (
         <Alert variant="warning" className="im-map-banner">
-          <strong>{needsAction.length} column{needsAction.length === 1 ? "" : "s"}</strong> still
-          need a choice for one or more values.
+          <strong>
+            {needsAction.length} {needsAction.length === 1 ? t("column") : t("columns")}
+          </strong>{" "}
+          {needsAction.length === 1
+            ? t("still needs a choice for one or more values.")
+            : t("still need a choice for one or more values.")}
         </Alert>
       )}
 
       {needsAction.length > 0 && (
         <section className="im-map-section">
-          <h6 className="im-map-section__title">Needs your attention</h6>
+          <h6 className="im-map-section__title">{t("Needs your attention")}</h6>
           {needsAction.map((row) => renderMappingBlock(row, true))}
         </section>
       )}
@@ -224,7 +240,7 @@ const StepValues = ({
             className="im-map-toggle"
             onClick={() => setShowDone((v) => !v)}
           >
-            {showDone ? "Hide" : "Show"} auto-mapped columns ({done.length})
+            {showDone ? t("Hide") : t("Show")} {t("auto-mapped columns")} ({done.length})
           </button>
           {showDone && done.map((row) => renderMappingBlock(row, true))}
         </section>
@@ -237,13 +253,14 @@ const StepValues = ({
             className="im-map-toggle"
             onClick={() => setShowNoSamples((v) => !v)}
           >
-            {showNoSamples ? "Hide" : "Show"} columns with no sample values ({noSamples.length})
+            {showNoSamples ? t("Hide") : t("Show")} {t("columns with no sample values")} ({noSamples.length})
           </button>
           {showNoSamples && (
             <div className="im-map-quiet-list">
               <p className="text-muted small mb-2">
-                These columns had no values in the uploaded file. At import time they will match by
-                option code or name automatically.
+                {t(
+                  "These columns had no values in the uploaded file. At import time they will match by option code or name automatically."
+                )}
               </p>
               <ul className="mb-0">
                 {noSamples.map((row) => (
@@ -264,13 +281,13 @@ const StepValues = ({
 
       <div className="im-step__actions">
         <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
-          Back
+          {t("Back")}
         </Button>
         <Button className="nextbtn" disabled={busy} onClick={onNext}>
-          {needsAction.length ? "Next anyway" : "Next"}
+          {needsAction.length ? t("Next anyway") : t("Next")}
           {needsAction.length === 0 && done.length + noSamples.length > 0 ? (
             <Badge bg="light" text="dark" className="ms-2">
-              Ready
+              {t("Ready")}
             </Badge>
           ) : null}
         </Button>

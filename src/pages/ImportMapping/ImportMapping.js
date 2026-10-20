@@ -34,6 +34,7 @@ import StepValues from "./components/steps/StepValues";
 import StepSettings from "./components/steps/StepSettings";
 import StepValidate from "./components/steps/StepValidate";
 import StepImportResult from "./components/steps/StepImportResult";
+import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import "./ImportMapping.css";
 
 const initialWizard = (programId = "") => ({
@@ -56,6 +57,7 @@ const initialWizard = (programId = "") => ({
 });
 
 const ImportMapping = () => {
+  const { t } = useCaseInsensitiveTranslation();
   const userProgramId = readUserProgramUid();
   const [state, setState] = useState(() => initialWizard(userProgramId));
   const [busy, setBusy] = useState(false);
@@ -63,7 +65,7 @@ const ImportMapping = () => {
   const busyRef = useRef(false);
   const isAdmin = isImportMappingAdmin();
   const programName = state.programMeta?.name || "";
-
+  console.log("state", state);
   const setPartial = (patch) => setState((prev) => ({ ...prev, ...patch }));
 
   const goTo = (step) => {
@@ -136,7 +138,7 @@ const ImportMapping = () => {
   };
 
   const startEdit = (key) =>
-    withBusy("Loading template…", async () => {
+    withBusy(t("Loading template…"), async () => {
       const template = await getTemplate(key);
       setState((prev) => ({
         ...initialWizard(userProgramId),
@@ -152,10 +154,10 @@ const ImportMapping = () => {
     });
 
   const startDuplicate = (key) =>
-    withBusy("Loading template…", async () => {
+    withBusy(t("Loading template…"), async () => {
       const original = await getTemplate(key);
       const template = ensureTemplateDefaults({
-        ...cloneTemplateForDuplicate(original),
+        ...cloneTemplateForDuplicate(original, t),
         programUid: userProgramId,
       });
       setState((prev) => ({
@@ -172,14 +174,14 @@ const ImportMapping = () => {
     });
 
   const handleInspect = (file) =>
-    withBusy("Reading Excel file…", async () => {
+    withBusy(t("Reading Excel file…"), async () => {
       const programId = userProgramId || state.programId;
-      if (!programId) throw { response: { data: { error: "Program is not available for this user." } } };
+      if (!programId) throw { response: { data: { error: t("Program is not available for this user.") } } };
       const inspect = await inspectFile(file, programId);
       await cacheProgramMeta(programId);
 
       if (state.mode === "edit" || state.mode === "duplicate") {
-        const { template, warnings } = alignTemplateToInspect(state.template, inspect);
+        const { template, warnings } = alignTemplateToInspect(state.template, inspect, t);
         setPartial({
           inspect,
           fileId: inspect.fileId,
@@ -219,7 +221,7 @@ const ImportMapping = () => {
     });
 
   const mapManually = () =>
-    withBusy("Building draft mapping…", async () => {
+    withBusy(t("Building draft mapping…"), async () => {
       const programId = userProgramId || state.programId;
       const suggested = await suggestTemplate(programId, state.fileId);
       const draft = ensureTemplateDefaults(mergeSuggestOntoInspect(suggested, state.inspect));
@@ -234,7 +236,7 @@ const ImportMapping = () => {
     });
 
   const useMatchingTemplate = (key) =>
-    withBusy("Loading template and validating…", async () => {
+    withBusy(t("Loading template and validating…"), async () => {
       const template = ensureTemplateDefaults(await getTemplate(key));
       const result = await validateImport({
         templateKey: key,
@@ -258,7 +260,7 @@ const ImportMapping = () => {
   };
 
   const validateWithoutSaving = () =>
-    withBusy("Validating…", async () => {
+    withBusy(t("Validating…"), async () => {
       await runValidate({
         template: templateForSave(state.template),
         fileId: state.fileId,
@@ -266,7 +268,7 @@ const ImportMapping = () => {
     });
 
   const saveTemplate = () =>
-    withBusy("Saving template…", async () => {
+    withBusy(t("Saving template…"), async () => {
       const body = templateForSave({
         ...state.template,
         programUid: userProgramId || state.programId,
@@ -289,7 +291,7 @@ const ImportMapping = () => {
     });
 
   const doImport = () =>
-    withBusy("Importing…", async () => {
+    withBusy(t("Importing…"), async () => {
       const payload = state.templateKey
         ? {
             templateKey: state.templateKey,
@@ -322,9 +324,9 @@ const ImportMapping = () => {
       <div className="im-page">
         <Container fluid>
           <div className="im-denied">
-            <h4>Import mapping</h4>
+            <h4>{t("Import mapping")}</h4>
             <p className="mb-0 text-muted">
-              You need an administrator role to manage import templates.
+              {t("You need an administrator role to manage import templates.")}
             </p>
           </div>
         </Container>
@@ -338,10 +340,10 @@ const ImportMapping = () => {
       <Container fluid>
         <div className="headerbarcontainer im-page__title">
           <Breadcrumb>
-            <Breadcrumb.Item href="#">Data Management</Breadcrumb.Item>
-            <Breadcrumb.Item active>Excel import mapping</Breadcrumb.Item>
+            <Breadcrumb.Item href="#">{t("Data Management")}</Breadcrumb.Item>
+            <Breadcrumb.Item active>{t("Excel import mapping")}</Breadcrumb.Item>
           </Breadcrumb>
-          <h3>Excel import mapping</h3>
+          <h3>{t("Excel import mapping")}</h3>
         </div>
 
         {state.step === STEP.LIST && (
@@ -366,11 +368,11 @@ const ImportMapping = () => {
           <div className="im-wizard">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <Button variant="link" className="px-0" disabled={busy} onClick={backToList}>
-                ← Templates
+                ← {t("Templates")}
               </Button>
               {state.fileName && (
                 <span className="text-muted small">
-                  File: {state.fileName}
+                  {t("File")}: {state.fileName}
                   {state.fileId ? ` (${state.fileId})` : ""}
                 </span>
               )}
@@ -491,10 +493,10 @@ const ImportMapping = () => {
 
         {!busy && state.step !== STEP.LIST && !state.fileId && state.step !== STEP.UPLOAD && (
           <Alert variant="warning" className="mt-3">
-            File session missing. Please upload the Excel file again.
+            {t("File session missing. Please upload the Excel file again.")}
             <div className="mt-2">
               <Button size="sm" onClick={() => goTo(STEP.UPLOAD)}>
-                Go to upload
+                {t("Go to upload")}
               </Button>
             </div>
           </Alert>
