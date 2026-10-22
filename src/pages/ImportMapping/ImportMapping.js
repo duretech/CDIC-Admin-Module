@@ -50,6 +50,8 @@ const initialWizard = (programId = "") => ({
   alignWarnings: [],
   template: emptyTemplate(programId),
   templateKey: "",
+  selectedOrgUnit: "",
+  orgUnitNeedsRevalidate: false,
   validateResult: null,
   importResult: null,
   pushDataset: false,
@@ -125,6 +127,23 @@ const ImportMapping = () => {
     return meta;
   };
 
+  const withOrgUnitPayload = (base, template, selectedOrgUnit) => {
+    const payload = { ...base };
+    if (template?.orgUnitSource === "SELECTED") {
+      if (selectedOrgUnit) payload.orgUnit = selectedOrgUnit;
+    }
+    return payload;
+  };
+
+  const setSelectedOrgUnit = (uid) => {
+    setState((prev) => ({
+      ...prev,
+      selectedOrgUnit: uid || "",
+      orgUnitNeedsRevalidate: Boolean(prev.validateResult),
+      // Changing org unit after a dry run invalidates the previous result for import.
+    }));
+  };
+
   const startNewImport = () => {
     setApiError(null);
     setState((prev) => ({
@@ -138,8 +157,12 @@ const ImportMapping = () => {
   };
 
   const startEdit = (key) =>
-    withBusy(t("Loading template…"), async () => {
-      const template = await getTemplate(key);
+    withBusy("Loading template…", async () => {
+      const loaded = await getTemplate(key);
+      const template = ensureTemplateDefaults({
+        ...loaded,
+        programUid: userProgramId,
+      });
       setState((prev) => ({
         ...initialWizard(userProgramId),
         programMeta: prev.programMeta,
@@ -147,8 +170,9 @@ const ImportMapping = () => {
         step: STEP.UPLOAD,
         maxReached: STEP.UPLOAD,
         mode: "edit",
-        template: ensureTemplateDefaults({ ...template, programUid: userProgramId }),
-        templateKey: template.key,
+        template,
+        templateKey: template.key || loaded.key,
+        selectedOrgUnit: template.defaults?.orgUnit || "",
       }));
       await cacheProgramMeta(userProgramId);
     });
@@ -169,6 +193,7 @@ const ImportMapping = () => {
         mode: "duplicate",
         template,
         templateKey: "",
+        selectedOrgUnit: template.defaults?.orgUnit || "",
       }));
       await cacheProgramMeta(userProgramId);
     });
@@ -181,18 +206,22 @@ const ImportMapping = () => {
       await cacheProgramMeta(programId);
 
       if (state.mode === "edit" || state.mode === "duplicate") {
-        const { template, warnings } = alignTemplateToInspect(state.template, inspect, t);
+        const { template, warnings } = alignTemplateToInspect(state.template, inspect);
+        const nextTemplate = ensureTemplateDefaults({
+          ...template,
+          programUid: programId,
+          headerFingerprint: inspect.fingerprint,
+        });
         setPartial({
           inspect,
           fileId: inspect.fileId,
           fileName: inspect.fileName || file.name,
           matchingTemplates: [],
           alignWarnings: warnings,
-          template: ensureTemplateDefaults({
-            ...template,
-            programUid: programId,
-            headerFingerprint: inspect.fingerprint,
-          }),
+          template: nextTemplate,
+          selectedOrgUnit:
+            state.selectedOrgUnit || nextTemplate.defaults?.orgUnit || "",
+          orgUnitNeedsRevalidate: false,
         });
         goTo(STEP.SHEETS);
         return;
@@ -216,7 +245,12 @@ const ImportMapping = () => {
       const draft = ensureTemplateDefaults(mergeSuggestOntoInspect(suggested, inspect));
       draft.programUid = programId;
       draft.headerFingerprint = inspect.fingerprint;
-      setPartial({ template: draft, templateKey: "" });
+      setPartial({
+        template: draft,
+        templateKey: "",
+        selectedOrgUnit: draft.defaults?.orgUnit || "",
+        orgUnitNeedsRevalidate: false,
+      });
       goTo(STEP.SHEETS);
     });
 
@@ -231,40 +265,104 @@ const ImportMapping = () => {
         template: draft,
         templateKey: "",
         matchingTemplates: [],
+        selectedOrgUnit: draft.defaults?.orgUnit || "",
+        orgUnitNeedsRevalidate: false,
       });
       goTo(STEP.SHEETS);
     });
 
   const useMatchingTemplate = (key) =>
-    withBusy(t("Loading template and validating…"), async () => {
+    withBusy("Loading template…", async () => {
       const template = ensureTemplateDefaults(await getTemplate(key));
-      const result = await validateImport({
-        templateKey: key,
-        fileId: state.fileId,
-      });
+      const selectedOrgUnit = template.defaults?.orgUnit || "";
       setPartial({
         template,
         templateKey: template.key,
         matchingTemplates: [],
-        validateResult: result,
+        selectedOrgUnit,
+        orgUnitNeedsRevalidate: false,
+        validateResult: null,
         importResult: null,
       });
       goTo(STEP.VALIDATE);
+
+      const canAutoValidate =
+        template.orgUnitSource !== "SELECTED" || Boolean(selectedOrgUnit);
+      if (!canAutoValidate) return;
+
+      const result = await validateImport(
+        withOrgUnitPayload(
+          { templateKey: key, fileId: state.fileId },
+          template,
+          selectedOrgUnit
+        )
+      );
+      setPartial({
+        validateResult: result,
+        importResult: null,
+        orgUnitNeedsRevalidate: false,
+      });
     });
 
   const runValidate = async (payload) => {
     const result = await validateImport(payload);
-    setPartial({ validateResult: result, importResult: null });
+    setPartial({
+      validateResult: result,
+      importResult: null,
+      orgUnitNeedsRevalidate: false,
+    });
     goTo(STEP.VALIDATE);
     return result;
   };
 
+  const buildValidatePayload = () => {
+    const base = state.templateKey
+      ? { templateKey: state.templateKey, fileId: state.fileId }
+      : { template: templateForSave(state.template), fileId: state.fileId };
+    return withOrgUnitPayload(base, state.template, state.selectedOrgUnit);
+  };
+
+  const validateFromStep = () =>
+    withBusy("Validating…", async () => {
+      if (
+        state.template.orgUnitSource === "SELECTED" &&
+        !state.selectedOrgUnit
+      ) {
+        throw {
+          response: {
+            data: { error: "Select an org unit for this upload" },
+          },
+        };
+      }
+      await runValidate(buildValidatePayload());
+    });
+
   const validateWithoutSaving = () =>
-    withBusy(t("Validating…"), async () => {
-      await runValidate({
-        template: templateForSave(state.template),
-        fileId: state.fileId,
-      });
+    withBusy("Validating…", async () => {
+      const selectedOrgUnit =
+        state.selectedOrgUnit || state.template.defaults?.orgUnit || "";
+      if (state.template.orgUnitSource === "SELECTED" && !selectedOrgUnit) {
+        setPartial({
+          selectedOrgUnit: "",
+          validateResult: null,
+          orgUnitNeedsRevalidate: false,
+        });
+        goTo(STEP.VALIDATE);
+        return;
+      }
+      if (selectedOrgUnit && selectedOrgUnit !== state.selectedOrgUnit) {
+        setPartial({ selectedOrgUnit });
+      }
+      await runValidate(
+        withOrgUnitPayload(
+          {
+            template: templateForSave(state.template),
+            fileId: state.fileId,
+          },
+          state.template,
+          selectedOrgUnit
+        )
+      );
     });
 
   const saveTemplate = () =>
@@ -282,27 +380,71 @@ const ImportMapping = () => {
         delete body.key;
         saved = await createTemplate(body);
       }
+      const nextTemplate = ensureTemplateDefaults(saved);
+      const selectedOrgUnit =
+        state.selectedOrgUnit || nextTemplate.defaults?.orgUnit || "";
       setPartial({
-        template: ensureTemplateDefaults(saved),
+        template: nextTemplate,
         templateKey: saved.key,
         mode: "edit",
+        selectedOrgUnit,
       });
-      await runValidate({ templateKey: saved.key, fileId: state.fileId });
+
+      if (nextTemplate.orgUnitSource === "SELECTED" && !selectedOrgUnit) {
+        setPartial({ validateResult: null, orgUnitNeedsRevalidate: false });
+        goTo(STEP.VALIDATE);
+        return;
+      }
+
+      await runValidate(
+        withOrgUnitPayload(
+          { templateKey: saved.key, fileId: state.fileId },
+          nextTemplate,
+          selectedOrgUnit
+        )
+      );
     });
 
   const doImport = () =>
-    withBusy(t("Importing…"), async () => {
+    withBusy("Importing…", async () => {
+      if (state.orgUnitNeedsRevalidate) {
+        throw {
+          response: {
+            data: {
+              error: "Org unit changed — run the dry run again before importing",
+            },
+          },
+        };
+      }
+      if (
+        state.template.orgUnitSource === "SELECTED" &&
+        !state.selectedOrgUnit
+      ) {
+        throw {
+          response: {
+            data: { error: "Select an org unit for this upload" },
+          },
+        };
+      }
       const payload = state.templateKey
-        ? {
-            templateKey: state.templateKey,
-            fileId: state.fileId,
-            pushDataset: state.pushDataset || undefined,
-          }
-        : {
-            template: templateForSave(state.template),
-            fileId: state.fileId,
-            pushDataset: state.pushDataset || undefined,
-          };
+        ? withOrgUnitPayload(
+            {
+              templateKey: state.templateKey,
+              fileId: state.fileId,
+              pushDataset: state.pushDataset || undefined,
+            },
+            state.template,
+            state.selectedOrgUnit
+          )
+        : withOrgUnitPayload(
+            {
+              template: templateForSave(state.template),
+              fileId: state.fileId,
+              pushDataset: state.pushDataset || undefined,
+            },
+            state.template,
+            state.selectedOrgUnit
+          );
       const result = await runImport(payload);
       setPartial({ importResult: result });
       goTo(STEP.RESULT);
@@ -455,7 +597,17 @@ const ImportMapping = () => {
                 busy={busy}
                 apiError={apiError}
                 onClearError={() => setApiError(null)}
-                onChange={(template) => setPartial({ template })}
+                onChange={(template) => {
+                  const nextOu =
+                    template.orgUnitSource === "SELECTED"
+                      ? state.selectedOrgUnit || template.defaults?.orgUnit || ""
+                      : "";
+                  setPartial({
+                    template,
+                    selectedOrgUnit: nextOu,
+                    orgUnitNeedsRevalidate: Boolean(state.validateResult),
+                  });
+                }}
                 onBack={() => goTo(STEP.VALUES)}
                 onSave={saveTemplate}
                 onValidateWithoutSaving={validateWithoutSaving}
@@ -471,9 +623,13 @@ const ImportMapping = () => {
                 apiError={apiError}
                 onClearError={() => setApiError(null)}
                 onBackToMapping={() => goTo(STEP.COLUMNS)}
+                onValidate={validateFromStep}
                 onImport={doImport}
                 pushDataset={state.pushDataset}
                 onPushDataset={(pushDataset) => setPartial({ pushDataset })}
+                selectedOrgUnit={state.selectedOrgUnit}
+                onSelectedOrgUnit={setSelectedOrgUnit}
+                orgUnitNeedsRevalidate={state.orgUnitNeedsRevalidate}
               />
             )}
 

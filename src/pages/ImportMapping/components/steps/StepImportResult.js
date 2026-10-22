@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Badge, Button, Form, Table } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   countIgnoredGeneratedErrors,
   filterImportErrors,
   formatGeneratedValuesSummary,
+  formatOrgUnitResult,
   resolveErrorColumn,
   resolveUidsInText,
 } from "../../importMappingUtils";
@@ -40,6 +42,10 @@ const StepImportResult = ({
   const generatedSummary = useMemo(
     () => formatGeneratedValuesSummary(result?.generatedValues, t),
     [result, t]
+  );
+  const orgUnitSummary = useMemo(
+    () => formatOrgUnitResult(result?.orgUnit),
+    [result]
   );
 
   const sheets = useMemo(() => {
@@ -94,6 +100,12 @@ const StepImportResult = ({
           {result.rowsWithErrors ?? 0} {t("with errors")}
         </span>
       </Alert>
+
+      {orgUnitSummary && (
+        <Alert variant="secondary" className="mb-3">
+          {orgUnitSummary}
+        </Alert>
+      )}
 
       {generatedSummary && (
         <Alert variant="info" className="mb-3">
@@ -156,20 +168,25 @@ const StepImportResult = ({
       {result.dataset && <DatasetPanel dataset={result.dataset} />}
 
       <div className="d-flex flex-wrap gap-2 align-items-end mb-2 mt-3">
-        <Form.Group className="mb-0">
-          <Form.Label className="small mb-1">{t("Filter by sheet")}</Form.Label>
-          <Form.Select
-            size="sm"
-            value={sheetFilter}
-            onChange={(e) => setSheetFilter(e.target.value)}
-          >
-            <option value="">{t("All sheets")}</option>
-            {sheets.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Form.Select>
+        <Form.Group className="mb-0 im-filter-select">
+          <Form.Label className="small mb-1">Filter by sheet</Form.Label>
+          <Select
+            classNamePrefix="im-select"
+            isSearchable
+            isClearable
+            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+            menuPosition="fixed"
+            placeholder="All sheets"
+            options={sheets.map((s) => ({ value: s, label: s }))}
+            value={
+              sheetFilter ? { value: sheetFilter, label: sheetFilter } : null
+            }
+            onChange={(opt) => setSheetFilter(opt?.value || "")}
+            styles={{
+              menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+              control: (base) => ({ ...base, minWidth: 200 }),
+            }}
+          />
         </Form.Group>
         {result.errorFileUrl && (
           <a

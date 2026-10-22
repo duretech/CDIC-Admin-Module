@@ -74,3 +74,10 @@ export const validateImport = (payload) =>
 
 export const runImport = (payload) =>
   API.post("importmapping/import", payload).then((res) => res.data);
+
+export const listProgramOrgUnits = (programUid) =>
+  API.get(
+    `organisationUnits?filter=programs.id:eq:${encodeURIComponent(
+      programUid
+    )}&withinUserHierarchy=true&fields=id,displayName,path,level&paging=false`
+  ).then((res) => res?.data?.organisationUnits || []);

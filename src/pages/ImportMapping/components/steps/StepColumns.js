@@ -1,40 +1,66 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Badge, Button, Form } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   attrDisplayName,
   attributeFillBadge,
+  decodeTargetValue,
+  encodeTargetValue,
   findInspectSheet,
+  getTargetMeta,
   isDateTarget,
-  mandatoryMappingWarnings,
+  isPatientIdLinkRequired,
+  isSheetUsed,
+  sheetStageUids,
+  showNoLinkColumnHint,
   targetKey,
+  stagesMissingEventDate,
   unmappedCoveredAttributes,
+  unmappedMandatoryFields,
   validateColumnsStep,
   valueTypeHint,
-  getTargetMeta,
 } from "../../importMappingUtils";
 
-const encodeTarget = (target) => {
-  if (!target || target.type === "IGNORE") return "IGNORE";
-  if (target.type === "SYSTEM") return `SYSTEM:${target.field}`;
-  if (target.type === "ATTRIBUTE") return `ATTRIBUTE:${target.uid}`;
-  if (target.type === "DATA_ELEMENT") return `DATA_ELEMENT:${target.uid}`;
-  return "IGNORE";
-};
-
-const decodeTarget = (value) => {
-  if (!value || value === "IGNORE") return { type: "IGNORE" };
-  const [type, rest] = value.split(":");
-  if (type === "SYSTEM") return { type: "SYSTEM", field: rest };
-  if (type === "ATTRIBUTE") return { type: "ATTRIBUTE", uid: rest };
-  if (type === "DATA_ELEMENT") return { type: "DATA_ELEMENT", uid: rest };
-  return { type: "IGNORE" };
-};
-
-const confidenceLabel = (confidence, t) => {
-  if (confidence === "UID") return t("Matched by id");
-  if (confidence === "NAME") return t("Matched by name");
+const confidenceLabel = (confidence) => {
+  if (confidence === "UID") return "Matched by id";
+  if (confidence === "NAME") return "Matched by name";
   return "";
+};
+
+const patientIdOptionLabel = (programMeta) => {
+  const fromMeta = programMeta?.systemFields?.find((f) => f.field === "PATIENT_ID")?.label;
+  if (fromMeta && /link/i.test(fromMeta)) return fromMeta;
+  return "Patient ID (link column)";
+};
+
+const systemLabel = (programMeta, field) => {
+  if (field === "PATIENT_ID") return patientIdOptionLabel(programMeta);
+  return programMeta?.systemFields?.find((f) => f.field === field)?.label || field;
+};
+
+const columnOptionValue = (sheetName, header) =>
+  `${sheetName}\u0001${header}`;
+
+const parseColumnOptionValue = (value) => {
+  const [sheetName, header] = String(value || "").split("\u0001");
+  return { sheetName, header };
+};
+
+const SELECT_MENU_PORTAL = {
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+};
+
+const findSelectOption = (options, value) => {
+  for (const opt of options || []) {
+    if (opt.options) {
+      const nested = opt.options.find((o) => o.value === value);
+      if (nested) return nested;
+    } else if (opt.value === value) {
+      return opt;
+    }
+  }
+  return null;
 };
 
 const StepColumns = ({
@@ -48,18 +74,27 @@ const StepColumns = ({
 }) => {
   const { t } = useCaseInsensitiveTranslation();
   const usedSheets = useMemo(
-    () => (template.sheets || []).filter((s) => s.role !== "IGNORE"),
+    () => (template.sheets || []).filter(isSheetUsed),
     [template]
+  );
+  const orgFromColumn = template.orgUnitSource === "COLUMN";
+  const linkRequired = useMemo(() => isPatientIdLinkRequired(template), [template]);
+  const noLinkHint = useMemo(() => showNoLinkColumnHint(template), [template]);
+  const eventDateHints = useMemo(
+    () => stagesMissingEventDate(template, programMeta),
+    [template, programMeta]
   );
   const [showMapped, setShowMapped] = useState(false);
   const [showIgnored, setShowIgnored] = useState(false);
-  const [showLiveWarnings, setShowLiveWarnings] = useState(true);
+  const [showOtherWarnings, setShowOtherWarnings] = useState(true);
 
   const flatColumns = useMemo(() => {
     const rows = [];
     usedSheets.forEach((sheet) => {
       const inspectSheet = findInspectSheet(inspect, sheet.sheet);
-      const stage = (programMeta?.stages || []).find((s) => s.id === sheet.stageUid);
+      const stages = sheetStageUids(sheet)
+        .map((id) => (programMeta?.stages || []).find((s) => s.id === id))
+        .filter(Boolean);
       const counts = {};
       (sheet.columns || []).forEach((c) => {
         const key = targetKey(c.target);
@@ -70,7 +105,7 @@ const StepColumns = ({
         const mapped = col.target && col.target.type !== "IGNORE";
         rows.push({
           sheet,
-          stage,
+          stages,
           col,
           inspectCol,
           mapped,
@@ -94,18 +129,34 @@ const StepColumns = ({
     return { mappedRows: mapped, ignoredRows: ignored, problemRows: problems };
   }, [flatColumns]);
 
-  const liveCheck = useMemo(() => {
-    const { errors: nextErrors, warnings: nextWarnings } = validateColumnsStep(template, t);
-    const mandatory = mandatoryMappingWarnings(template, programMeta, t);
-    return {
-      errors: nextErrors,
-      warnings: [...nextWarnings, ...mandatory],
-    };
-  }, [template, programMeta, t]);
+  const liveCheck = useMemo(() => validateColumnsStep(template), [template]);
+
+  const mandatoryFields = useMemo(
+    () => unmappedMandatoryFields(template, programMeta),
+    [template, programMeta]
+  );
+  const hasMandatoryGaps =
+    mandatoryFields.attributes.length > 0 || mandatoryFields.dataElements.length > 0;
 
   const coveredAttrs = useMemo(
     () => unmappedCoveredAttributes(template, programMeta),
     [template, programMeta]
+  );
+
+  const columnChoices = useMemo(
+    () =>
+      ignoredRows.map((row) => ({
+        value: columnOptionValue(row.sheet.sheet, row.col.header),
+        label:
+          usedSheets.length > 1
+            ? `${row.col.header} (${row.sheet.sheet})`
+            : row.col.header,
+        samples: row.samples,
+        sheetName: row.sheet.sheet,
+        header: row.col.header,
+        stages: sheetStageUids(row.sheet),
+      })),
+    [ignoredRows, usedSheets.length]
   );
 
   const updateColumn = (sheetName, header, nextCol) => {
@@ -122,7 +173,7 @@ const StepColumns = ({
   };
 
   const applyTarget = (row, value) => {
-    const target = decodeTarget(value);
+    const target = decodeTargetValue(value);
     const next = { ...row.col, target };
     if (!(target.type === "SYSTEM" && target.field === "ORG_UNIT")) {
       delete next.matchBy;
@@ -135,21 +186,123 @@ const StepColumns = ({
     updateColumn(row.sheet.sheet, row.col.header, next);
   };
 
+  const assignMandatoryField = (target, optionValue) => {
+    if (!optionValue) return;
+    const { sheetName, header } = parseColumnOptionValue(optionValue);
+    if (!sheetName || !header) return;
+    const sheets = (template.sheets || []).map((sheet) => {
+      if (sheet.sheet !== sheetName) return sheet;
+      return {
+        ...sheet,
+        columns: (sheet.columns || []).map((col) => {
+          if (col.header !== header) return col;
+          const next = { ...col, target: { ...target } };
+          if (!isDateTarget(next.target, programMeta)) delete next.dateFormat;
+          delete next.matchBy;
+          return next;
+        }),
+      };
+    });
+    onChange({ ...template, sheets });
+  };
+
   const continueNext = () => {
     if (!liveCheck.errors.length) onNext();
   };
 
+  const targetSelectOptions = (stages) => {
+    const patientFields = ["PATIENT_ID", "ENROLLMENT_DATE", "INCIDENT_DATE"];
+    if (orgFromColumn) patientFields.push("ORG_UNIT");
+
+    const groups = [
+      {
+        label: "Ignore",
+        options: [{ value: "IGNORE", label: "Ignore" }],
+      },
+      {
+        label: "Patient",
+        options: patientFields.map((field) => ({
+          value: `SYSTEM:${field}`,
+          label: `${systemLabel(programMeta, field)}${
+            field === "PATIENT_ID" && linkRequired ? " *" : ""
+          }`,
+        })),
+      },
+      {
+        label: "Attributes",
+        options: (programMeta?.attributes || []).map((a) => {
+          const fill = attributeFillBadge(a, template);
+          return {
+            value: `ATTRIBUTE:${a.id}`,
+            label: `${attrDisplayName(a)}${a.mandatory && !fill ? " *" : ""}${
+              fill ? ` (${fill})` : ""
+            }`,
+          };
+        }),
+      },
+    ];
+
+    stages.forEach((stage) => {
+      groups.push({
+        label: stage.name,
+        options: [
+          {
+            value: `SYSTEM:EVENT_DATE:${stage.id}`,
+            label: systemLabel(programMeta, "EVENT_DATE"),
+          },
+          {
+            value: `SYSTEM:EVENT_ID:${stage.id}`,
+            label: systemLabel(programMeta, "EVENT_ID"),
+          },
+          {
+            value: `SYSTEM:EVENT_STATUS:${stage.id}`,
+            label: systemLabel(programMeta, "EVENT_STATUS"),
+          },
+          ...(stage.dataElements || []).map((d) => ({
+            value: `DATA_ELEMENT:${d.id}:${stage.id}`,
+            label: `${d.formName || d.name}${d.compulsory ? " *" : ""}`,
+          })),
+        ],
+      });
+    });
+
+    if (stages.length >= 2) {
+      groups.push({
+        label: "All stages of this sheet",
+        options: [
+          {
+            value: "SYSTEM:EVENT_DATE",
+            label: `${systemLabel(programMeta, "EVENT_DATE")} (shared)`,
+          },
+          {
+            value: "SYSTEM:EVENT_STATUS",
+            label: `${systemLabel(programMeta, "EVENT_STATUS")} (shared)`,
+          },
+        ],
+      });
+    }
+
+    return groups;
+  };
+
+  const matchByOptions = [
+    { value: "AUTO", label: "Org unit match: Auto" },
+    { value: "UID", label: "Org unit match: UID" },
+    { value: "CODE", label: "Org unit match: Code" },
+    { value: "NAME", label: "Org unit match: Name" },
+  ];
+
   const renderColumnBlock = (row) => {
-    const { sheet, stage, col, samples, duplicate } = row;
-    const meta = getTargetMeta(col.target, programMeta, sheet.stageUid);
-    const hint = valueTypeHint(meta, t);
-    const encoded = encodeTarget(col.target);
+    const { sheet, stages, col, samples, duplicate } = row;
+    const stageUid = col.target?.stageUid || stages[0]?.id;
+    const meta = getTargetMeta(col.target, programMeta, stageUid);
+    const hint = valueTypeHint(meta);
+    const encoded = encodeTargetValue(col.target);
     const dateField = isDateTarget(col.target, programMeta);
     const isOrg = col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT";
-    const systemOptions = (programMeta?.systemFields || []).filter(
-      (f) => !(sheet.role === "REGISTRATION" && f.stageOnly)
-    );
-    const matched = confidenceLabel(col.confidence, t);
+    const matched = confidenceLabel(col.confidence);
+    const targetOptions = targetSelectOptions(stages);
+    const selectedTarget = findSelectOption(targetOptions, encoded);
 
     return (
       <div
@@ -167,70 +320,45 @@ const StepColumns = ({
           </div>
         )}
         <div className="im-map-pair im-map-pair--column">
-          <label className="im-map-pair__from">{t("Maps to")}</label>
-          <Form.Select
-            size="sm"
-            disabled={busy}
-            value={encoded}
-            onChange={(e) => applyTarget(row, e.target.value)}
-          >
-            <option value="IGNORE">{t("Ignore")}</option>
-            <optgroup label={t("System fields")}>
-              {systemOptions.map((f) => (
-                <option key={f.field} value={`SYSTEM:${f.field}`}>
-                  {f.label ? t(f.label) : ""}
-                  {f.required ? " *" : ""}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t("Attributes")}>
-              {(programMeta?.attributes || []).map((a) => {
-                const fill = attributeFillBadge(a, template);
-                return (
-                  <option key={a.id} value={`ATTRIBUTE:${a.id}`}>
-                    {t(attrDisplayName(a))}
-                    {a.mandatory && !fill ? " *" : ""}
-                    {fill ? ` (${t(fill)})` : ""}
-                  </option>
-                );
-              })}
-            </optgroup>
-            {sheet.role === "STAGE" && (
-              <optgroup label={t("Data elements")}>
-                {(stage?.dataElements || []).map((d) => (
-                  <option key={d.id} value={`DATA_ELEMENT:${d.id}`}>
-                    {d.formName || d.name}
-                    {d.compulsory ? " *" : ""}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </Form.Select>
+          <label className="im-map-pair__from">Maps to</label>
+          <Select
+            className="im-column-select"
+            classNamePrefix="im-select"
+            isDisabled={busy}
+            isSearchable
+            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+            menuPosition="fixed"
+            options={targetOptions}
+            value={selectedTarget}
+            placeholder="Search target…"
+            onChange={(opt) => applyTarget(row, opt?.value || "IGNORE")}
+            styles={SELECT_MENU_PORTAL}
+          />
         </div>
         {hint && <div className="im-map-block__hint mt-2 mb-0">{hint}</div>}
         {duplicate && (
           <div className="text-danger small mt-2">
-            {t("This target is mapped more than once on this sheet.")}
+            This target is mapped more than once on this sheet.
           </div>
         )}
-        {isOrg && (
-          <Form.Select
-            size="sm"
-            className="mt-2"
-            disabled={busy}
-            value={col.matchBy || "AUTO"}
-            onChange={(e) =>
+        {isOrg && orgFromColumn && (
+          <Select
+            className="im-column-select mt-2"
+            classNamePrefix="im-select"
+            isDisabled={busy}
+            isSearchable={false}
+            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+            menuPosition="fixed"
+            options={matchByOptions}
+            value={findSelectOption(matchByOptions, col.matchBy || "AUTO")}
+            onChange={(opt) =>
               updateColumn(sheet.sheet, col.header, {
                 ...col,
-                matchBy: e.target.value,
+                matchBy: opt?.value || "AUTO",
               })
             }
-          >
-            <option value="AUTO">{t("Org unit match: Auto")}</option>
-            <option value="UID">{t("Org unit match: UID")}</option>
-            <option value="CODE">{t("Org unit match: Code")}</option>
-            <option value="NAME">{t("Org unit match: Name")}</option>
-          </Form.Select>
+            styles={SELECT_MENU_PORTAL}
+          />
         )}
         {dateField && (
           <Form.Control
@@ -251,30 +379,55 @@ const StepColumns = ({
     );
   };
 
+  const selectOptions = (choices) =>
+    choices.map((c) => ({ value: c.value, label: c.label }));
+
+  const renderMandatoryAssignRow = (field, target, choices) => (
+    <div className="im-mandatory-row" key={field.id + (field.stageUid || "")}>
+      <div className="im-mandatory-row__name">
+        <span>{field.name}</span>
+        {field.stageName && (
+          <span className="im-mandatory-row__stage">{field.stageName}</span>
+        )}
+        <Badge bg="danger">required</Badge>
+      </div>
+      <Select
+        className="im-mandatory-select"
+        classNamePrefix="im-select"
+        isDisabled={busy || choices.length === 0}
+        isClearable={false}
+        isSearchable
+        menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+        menuPosition="fixed"
+        options={selectOptions(choices)}
+        value={null}
+        placeholder={
+          choices.length ? "Search Excel column…" : "No unmapped columns left"
+        }
+        noOptionsMessage={() => "No matching columns"}
+        onChange={(opt) => {
+          if (opt?.value) assignMandatoryField(target, opt.value);
+        }}
+        styles={SELECT_MENU_PORTAL}
+      />
+    </div>
+  );
+
   const ready = !liveCheck.errors.length;
-  const mappedSummary = () => {
-    const tail = t("You can continue, or review the mappings below.");
-    if (!mappedRows.length) {
-      return `${t("Required columns are mapped.")} ${tail}`;
-    }
-    const columnLabel = mappedRows.length === 1 ? t("column") : t("columns");
-    return `${t("Required columns are mapped")} (${mappedRows.length} ${columnLabel}). ${tail}`;
-  };
+  const showColumnLists = !ready || hasMandatoryGaps || ignoredRows.length > 0;
 
   return (
     <div className="im-step">
       <h5 className="mb-1">{t("Column mapping")}</h5>
       <p className="text-muted mb-3">
-        {t(
-          "Suggested matches are filled in for you. Every used sheet needs a Patient ID column; every stage sheet also needs an Event date."
-        )}
+        Suggested matches are filled in for you. Event date is optional (missing dates use today)
+        {linkRequired
+          ? "; every used sheet needs a Patient ID (link) column"
+          : "; Patient ID (link column) is optional with a single sheet"}
+        {orgFromColumn ? "; map Org unit from a column" : ""}.
       </p>
 
-      {ready ? (
-        <Alert variant="success" className="im-map-banner">
-          <strong>{t("All set.")}</strong> {mappedSummary()}
-        </Alert>
-      ) : (
+      {!ready ? (
         <Alert variant="warning" className="im-map-banner">
           <strong>{t("Still needed")}:</strong>
           <ul className="mb-0 mt-2">
@@ -283,6 +436,90 @@ const StepColumns = ({
             ))}
           </ul>
         </Alert>
+      ) : hasMandatoryGaps ? (
+        <Alert variant="warning" className="im-map-banner">
+          <strong>Map the mandatory fields below</strong> before import — structural columns are
+          ready, but DHIS2 will reject rows missing these values.
+        </Alert>
+      ) : (
+        <Alert variant="success" className="im-map-banner">
+          <strong>All set.</strong> Required columns are mapped
+          {mappedRows.length
+            ? ` (${mappedRows.length} column${mappedRows.length === 1 ? "" : "s"})`
+            : ""}
+          . You can continue, or review the mappings below.
+        </Alert>
+      )}
+
+      {noLinkHint && (
+        <Alert variant="info" className="mb-3">
+          No link column: every row will be created as a new patient. Re-uploading the same file
+          creates duplicates.
+        </Alert>
+      )}
+
+      {eventDateHints.length > 0 && (
+        <Alert variant="info" className="mb-3">
+          <ul className="mb-0">
+            {eventDateHints.map((h) => (
+              <li key={`${h.sheet}-${h.stageUid}`}>{h.message}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
+      {hasMandatoryGaps && (
+        <section className="im-map-section im-mandatory-panel">
+          <h6 className="im-map-section__title">Mandatory unmapped</h6>
+          <p className="text-muted small mb-3">
+            Pick an Excel column for each required field. DHIS2 will reject patients or events if
+            these stay unmapped.
+          </p>
+          <div className="im-mandatory-grid">
+            <div className="im-mandatory-group">
+              <div className="im-mandatory-group__label">
+                Mandatory attributes ({mandatoryFields.attributes.length})
+              </div>
+              {mandatoryFields.attributes.length === 0 ? (
+                <div className="text-muted small">All mandatory attributes are mapped.</div>
+              ) : (
+                <div className="im-mandatory-rows">
+                  {mandatoryFields.attributes.map((a) =>
+                    renderMandatoryAssignRow(
+                      a,
+                      { type: "ATTRIBUTE", uid: a.id },
+                      columnChoices
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="im-mandatory-group">
+              <div className="im-mandatory-group__label">
+                Compulsory data elements ({mandatoryFields.dataElements.length})
+              </div>
+              {mandatoryFields.dataElements.length === 0 ? (
+                <div className="text-muted small">All compulsory data elements are mapped.</div>
+              ) : (
+                <div className="im-mandatory-rows">
+                  {mandatoryFields.dataElements.map((d) =>
+                    renderMandatoryAssignRow(
+                      d,
+                      {
+                        type: "DATA_ELEMENT",
+                        uid: d.id,
+                        stageUid: d.stageUid,
+                      },
+                      columnChoices.filter(
+                        (c) => !d.stageUid || c.stages.includes(d.stageUid)
+                      )
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
       )}
 
       {coveredAttrs.length > 0 && (
@@ -310,8 +547,8 @@ const StepColumns = ({
         </Alert>
       )}
 
-      {showLiveWarnings && liveCheck.warnings.length > 0 && (
-        <Alert variant="warning" dismissible onClose={() => setShowLiveWarnings(false)}>
+      {showOtherWarnings && liveCheck.warnings.length > 0 && (
+        <Alert variant="warning" dismissible onClose={() => setShowOtherWarnings(false)}>
           <ul className="mb-0">
             {liveCheck.warnings.map((w, i) => (
               <li key={`warn-${i}`}>{w}</li>
@@ -321,39 +558,47 @@ const StepColumns = ({
       )}
 
       {problemRows.length > 0 && (
-        <section className="im-map-section">
-          <h6 className="im-map-section__title">{t("Needs your attention")}</h6>
+        <section className="im-map-section im-map-section--wide">
+          <h6 className="im-map-section__title">Needs your attention</h6>
           {problemRows.map(renderColumnBlock)}
         </section>
       )}
 
-      {!ready && ignoredRows.length > 0 && (
-        <section className="im-map-section">
-          <h6 className="im-map-section__title">{t("Unmapped columns")}</h6>
-          <p className="text-muted small">
-            {t(
-              "Pick the Patient ID / Event date columns from this list, or open mapped columns below to change a suggestion."
+      {showColumnLists && (!ready || ignoredRows.length > 0) && (
+        <div className="im-columns-split">
+          <section className="im-map-section im-map-section--wide">
+            <h6 className="im-map-section__title">
+              Other unmapped columns ({ignoredRows.length})
+            </h6>
+            <p className="text-muted small">
+              Map
+              {linkRequired ? " Patient ID (link)," : ""}
+              {orgFromColumn ? " Org unit," : ""} Event date (optional), or any other fields here.
+            </p>
+            {ignoredRows.length === 0 ? (
+              <div className="text-muted small">No unmapped columns left.</div>
+            ) : (
+              ignoredRows.map(renderColumnBlock)
             )}
-          </p>
-          {ignoredRows.map(renderColumnBlock)}
-        </section>
+          </section>
+
+          {mappedRows.length > 0 && (
+            <section className="im-map-section im-map-section--wide">
+              <button
+                type="button"
+                className="im-map-toggle"
+                onClick={() => setShowMapped((v) => !v)}
+              >
+                {showMapped ? "Hide" : "Show"} mapped columns ({mappedRows.length})
+              </button>
+              {showMapped && mappedRows.map(renderColumnBlock)}
+            </section>
+          )}
+        </div>
       )}
 
-      {mappedRows.length > 0 && (
-        <section className="im-map-section">
-          <button
-            type="button"
-            className="im-map-toggle"
-            onClick={() => setShowMapped((v) => !v)}
-          >
-            {showMapped ? t("Hide") : t("Show")} {t("mapped columns")} ({mappedRows.length})
-          </button>
-          {showMapped && mappedRows.map(renderColumnBlock)}
-        </section>
-      )}
-
-      {ready && ignoredRows.length > 0 && (
-        <section className="im-map-section">
+      {ready && !hasMandatoryGaps && ignoredRows.length > 0 && (
+        <section className="im-map-section im-map-section--wide">
           <button
             type="button"
             className="im-map-toggle"
@@ -364,13 +609,25 @@ const StepColumns = ({
           {showIgnored && (
             <div className="im-map-quiet-list">
               <p className="text-muted small mb-2">
-                {t(
-                  "These Excel columns will not be imported. Expand a row below only if you want to map one of them."
-                )}
+                These Excel columns will not be imported. Expand only if you want to map one of
+                them.
               </p>
               {ignoredRows.map(renderColumnBlock)}
             </div>
           )}
+        </section>
+      )}
+
+      {ready && !hasMandatoryGaps && mappedRows.length > 0 && ignoredRows.length === 0 && (
+        <section className="im-map-section im-map-section--wide">
+          <button
+            type="button"
+            className="im-map-toggle"
+            onClick={() => setShowMapped((v) => !v)}
+          >
+            {showMapped ? "Hide" : "Show"} mapped columns ({mappedRows.length})
+          </button>
+          {showMapped && mappedRows.map(renderColumnBlock)}
         </section>
       )}
 
