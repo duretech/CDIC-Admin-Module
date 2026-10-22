@@ -80,9 +80,11 @@ const StepSettings = ({
       const mapped = findOrgUnitMappings(template);
       if (mapped.length) {
         const ok = window.confirm(
-          `One or more columns are mapped to Org unit (${mapped
+          `${t("One or more columns are mapped to Org unit")} (${mapped
             .map((m) => `'${m.header}'`)
-            .join(", ")}). Set them to Ignore and select the org unit when uploading?`
+            .join(", ")}). ${t(
+            "Set them to Ignore and select the org unit when uploading?"
+          )}`
         );
         if (!ok) return;
       }
@@ -134,19 +136,19 @@ const StepSettings = ({
 
   const save = () => {
     if (!String(template.name || "").trim()) {
-      setLocalError("Template name is required");
+      setLocalError(t("Template name is required"));
       return;
     }
     if (
       template.patientIdentity?.type === "ATTRIBUTE" &&
       !template.patientIdentity?.attribute
     ) {
-      setLocalError("Choose the unique attribute for patient identity");
+      setLocalError(t("Choose the unique attribute for patient identity"));
       return;
     }
     const patientIdErrors = validatePatientIdForSettings(template);
     if (patientIdErrors.length) {
-      setLocalError(patientIdErrors[0]);
+      setLocalError(t(patientIdErrors[0]));
       return;
     }
     const badRandom = randomEntries.find(
@@ -155,7 +157,7 @@ const StepSettings = ({
       )
     );
     if (badRandom) {
-      setLocalError("Random values cannot use auto-generated attributes");
+      setLocalError(t("Random values cannot use auto-generated attributes"));
       return;
     }
     setLocalError("");
@@ -253,11 +255,11 @@ const StepSettings = ({
         {template.patientIdentity?.type === "CLIENT_UID" &&
           clientUidMissingLink.length > 0 && (
             <Alert variant="danger" className="mt-2 mb-0">
-              Client uid needs a Patient ID column holding the DHIS2 uid
+              {t("Client uid needs a Patient ID column holding the DHIS2 uid")}
               {clientUidMissingLink.length === 1
-                ? ` (missing on '${clientUidMissingLink[0].sheet}')`
-                : ` (missing on ${clientUidMissingLink.length} sheets)`}
-              . Map it in the Columns step before saving.
+                ? ` (${t("missing on")} '${clientUidMissingLink[0].sheet}')`
+                : ` (${t("missing on")} ${clientUidMissingLink.length} ${t("sheets")})`}
+              . {t("Map it in the Columns step before saving.")}
             </Alert>
           )}
         {template.patientIdentity?.type === "ROW_KEY" && (
@@ -274,16 +276,16 @@ const StepSettings = ({
             isClearable
             menuPortalTarget={typeof document !== "undefined" ? document.body : null}
             menuPosition="fixed"
-            placeholder="Select attribute…"
+            placeholder={t("Select attribute…")}
             options={uniqueAttrs.map((a) => ({
               value: a.id,
-              label: `${attrDisplayName(a)}${a.unique ? " (unique)" : ""}`,
+              label: `${attrDisplayName(a)}${a.unique ? ` (${t("unique")})` : ""}`,
             }))}
             value={
               uniqueAttrs
                 .map((a) => ({
                   value: a.id,
-                  label: `${attrDisplayName(a)}${a.unique ? " (unique)" : ""}`,
+                  label: `${attrDisplayName(a)}${a.unique ? ` (${t("unique")})` : ""}`,
                 }))
                 .find((o) => o.value === template.patientIdentity?.attribute) || null
             }
@@ -302,13 +304,13 @@ const StepSettings = ({
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Org unit *</Form.Label>
+        <Form.Label>{t("Org unit")} *</Form.Label>
         <Form.Check
           type="radio"
           name="orgUnitSource"
           id="org-source-selected"
           disabled={busy}
-          label="Select the org unit when uploading"
+          label={t("Select the org unit when uploading")}
           checked={orgUnitSource === "SELECTED"}
           onChange={() => setOrgUnitSource("SELECTED")}
         />
@@ -317,7 +319,7 @@ const StepSettings = ({
           name="orgUnitSource"
           id="org-source-column"
           disabled={busy}
-          label="Take it from a column in the sheet"
+          label={t("Take it from a column in the sheet")}
           checked={orgUnitSource === "COLUMN"}
           onChange={() => setOrgUnitSource("COLUMN")}
         />
@@ -327,8 +329,8 @@ const StepSettings = ({
               programUid={template.programUid || programMeta?.id}
               value={template.defaults?.orgUnit || ""}
               disabled={busy}
-              label="Default org unit (optional)"
-              placeholder="Pre-fill on dry run…"
+              label={t("Default org unit (optional)")}
+              placeholder={t("Pre-fill on dry run…")}
               onChange={(uid) => {
                 const defaults = { ...(template.defaults || {}) };
                 if (uid) defaults.orgUnit = uid;
@@ -337,19 +339,19 @@ const StepSettings = ({
               }}
             />
             <Form.Text muted className="d-block mt-1">
-              You can still change the org unit for each upload on the dry run step.
+              {t("You can still change the org unit for each upload on the dry run step.")}
             </Form.Text>
           </div>
         )}
         {orgUnitSource === "COLUMN" && columnHint && (
           <Alert variant="info" className="mt-2 mb-0">
-            Map a column to Org unit in the Columns step.
+            {t("Map a column to Org unit in the Columns step.")}
           </Alert>
         )}
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>Default event status</Form.Label>
+        <Form.Label>{t("Default event status")}</Form.Label>
         <Select
           className="im-settings-select"
           classNamePrefix="im-select"
@@ -376,7 +378,7 @@ const StepSettings = ({
           }
           styles={SELECT_MENU_PORTAL}
         />
-        <Form.Text muted>Used when no Event status column is mapped.</Form.Text>
+        <Form.Text muted>{t("Used when no Event status column is mapped.")}</Form.Text>
       </Form.Group>
 
       <Form.Group className="mb-3">
@@ -437,7 +439,7 @@ const StepSettings = ({
               isClearable
               menuPortalTarget={typeof document !== "undefined" ? document.body : null}
               menuPosition="fixed"
-              placeholder="Select attribute…"
+              placeholder={t("Select attribute…")}
               options={randomableAttrs.map((a) => ({
                 value: a.id,
                 label: attrDisplayName(a),
@@ -505,7 +507,7 @@ const StepSettings = ({
           disabled={busy || clientUidMissingLink.length > 0}
           onClick={save}
         >
-          {isEditing ? "Update template" : "Save template"}
+          {isEditing ? t("Update template") : t("Save template")}
         </Button>
       </div>
     </div>

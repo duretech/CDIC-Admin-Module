@@ -18,9 +18,9 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     () =>
       (programMeta?.stages || []).map((stage) => ({
         value: stage.id,
-        label: `${stage.name}${stage.repeatable ? " (repeatable)" : ""}`,
+        label: `${stage.name}${stage.repeatable ? ` (${t("repeatable")})` : ""}`,
       })),
-    [programMeta]
+    [programMeta, t]
   );
 
   const sheetRows = useMemo(() => {
@@ -93,7 +93,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
               updateSheet(sheet.sheet, { registration: true, stages: sheet.stages || [] })
             }
           >
-            Use sheet
+            {t("Use sheet")}
           </Button>
         </div>
       );
@@ -112,7 +112,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             </Badge>
           )}
           {sheet.registration && (
-            <span className="im-map-block__match">Registration</span>
+            <span className="im-map-block__match">{t("Registration")}</span>
           )}
           {stageNames.length > 0 && (
             <span className="im-map-block__match">{stageNames.join(", ")}</span>
@@ -121,12 +121,12 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
 
         <div className="im-sheet-controls im-sheet-controls--multi">
           <div className="im-sheet-control im-sheet-control--check">
-            <label htmlFor={`reg-${sheet.sheet}`}>Registration</label>
+            <label htmlFor={`reg-${sheet.sheet}`}>{t("Registration")}</label>
             <Form.Check
               type="checkbox"
               id={`reg-${sheet.sheet}`}
               disabled={busy}
-              label="Each row is a patient"
+              label={t("Each row is a patient")}
               checked={Boolean(sheet.registration)}
               onChange={(e) =>
                 updateSheet(sheet.sheet, { registration: e.target.checked })
@@ -135,7 +135,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
           </div>
 
           <div className="im-sheet-control im-sheet-control--wide">
-            <label>Program stages</label>
+            <label>{t("Program stages")}</label>
             <Select
               isMulti
               isDisabled={busy}
@@ -149,7 +149,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
                 const nextStages = (selected || []).map((o) => o.value);
                 updateSheet(sheet.sheet, { stages: nextStages }, stages);
               }}
-              placeholder="Select one or more stages…"
+              placeholder={t("Select one or more stages…")}
               styles={{
                 menuPortal: (base) => ({ ...base, zIndex: 9999 }),
               }}
@@ -183,22 +183,21 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     <div className="im-step">
       <h5 className="mb-1">{t("Sheets")}</h5>
       <p className="text-muted mb-3">
-        Registration: each row is a patient. Stages: each row gives one event per selected stage
-        that has data in that row. Both can be selected on one sheet.
+        {t(
+          "Registration: each row is a patient. Stages: each row gives one event per selected stage that has data in that row. Both can be selected on one sheet."
+        )}
       </p>
 
       {ready ? (
         <Alert variant="success" className="im-map-banner">
-          <strong>All set.</strong>{" "}
-          {usedRows.length} sheet{usedRows.length === 1 ? "" : "s"} will be imported
-          {ignoredRows.length ? `; ${ignoredRows.length} ignored` : ""}.
+          <strong>{t("All set.")}</strong> {importSummary()}
         </Alert>
       ) : (
         <Alert variant="warning" className="im-map-banner">
           <strong>{t("Still needed")}:</strong>
           <ul className="mb-0 mt-2">
             {liveErrors.map((e, i) => (
-              <li key={`${e}-${i}`}>{e}</li>
+              <li key={`${e}-${i}`}>{t(e)}</li>
             ))}
           </ul>
         </Alert>
@@ -227,13 +226,14 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             className="im-map-toggle"
             onClick={() => setShowIgnored((v) => !v)}
           >
-            {showIgnored ? "Hide" : "Show"} unused sheets ({ignoredRows.length})
+            {showIgnored ? t("Hide") : t("Show")} {t("unused sheets")} ({ignoredRows.length})
           </button>
           {showIgnored && (
             <div className="im-map-quiet-list">
               <p className="text-muted small mb-2">
-                Neither Registration nor stages selected means the sheet is not used. Hidden or
-                empty sheets default to unused.
+                {t(
+                  "Neither Registration nor stages selected means the sheet is not used. Hidden or empty sheets default to unused."
+                )}
               </p>
               {ignoredRows.map((row) => renderSheetRow(row, true))}
             </div>

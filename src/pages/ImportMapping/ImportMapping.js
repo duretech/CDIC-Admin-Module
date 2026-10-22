@@ -157,7 +157,7 @@ const ImportMapping = () => {
   };
 
   const startEdit = (key) =>
-    withBusy("Loading template…", async () => {
+    withBusy(t("Loading template…"), async () => {
       const loaded = await getTemplate(key);
       const template = ensureTemplateDefaults({
         ...loaded,
@@ -272,7 +272,7 @@ const ImportMapping = () => {
     });
 
   const useMatchingTemplate = (key) =>
-    withBusy("Loading template…", async () => {
+    withBusy(t("Loading template…"), async () => {
       const template = ensureTemplateDefaults(await getTemplate(key));
       const selectedOrgUnit = template.defaults?.orgUnit || "";
       setPartial({
@@ -323,14 +323,14 @@ const ImportMapping = () => {
   };
 
   const validateFromStep = () =>
-    withBusy("Validating…", async () => {
+    withBusy(t("Validating…"), async () => {
       if (
         state.template.orgUnitSource === "SELECTED" &&
         !state.selectedOrgUnit
       ) {
         throw {
           response: {
-            data: { error: "Select an org unit for this upload" },
+            data: { error: t("Select an org unit for this upload") },
           },
         };
       }
@@ -338,7 +338,7 @@ const ImportMapping = () => {
     });
 
   const validateWithoutSaving = () =>
-    withBusy("Validating…", async () => {
+    withBusy(t("Validating…"), async () => {
       const selectedOrgUnit =
         state.selectedOrgUnit || state.template.defaults?.orgUnit || "";
       if (state.template.orgUnitSource === "SELECTED" && !selectedOrgUnit) {
@@ -406,12 +406,12 @@ const ImportMapping = () => {
     });
 
   const doImport = () =>
-    withBusy("Importing…", async () => {
+    withBusy(t("Importing…"), async () => {
       if (state.orgUnitNeedsRevalidate) {
         throw {
           response: {
             data: {
-              error: "Org unit changed — run the dry run again before importing",
+              error: t("Org unit changed — run the dry run again before importing"),
             },
           },
         };
@@ -422,7 +422,7 @@ const ImportMapping = () => {
       ) {
         throw {
           response: {
-            data: { error: "Select an org unit for this upload" },
+            data: { error: t("Select an org unit for this upload") },
           },
         };
       }

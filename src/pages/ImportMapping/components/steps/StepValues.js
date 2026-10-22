@@ -148,12 +148,12 @@ const StepValues = ({
               );
             }
             const valueOptions = [
-              { value: "__unset__", label: "Choose…" },
-              { value: "__skip__", label: "Skip this value" },
+              { value: "__unset__", label: t("Choose…") },
+              { value: "__skip__", label: t("Skip this value") },
               ...(isBool
                 ? [
-                    { value: "true", label: "Yes" },
-                    { value: "false", label: "No" },
+                    { value: "true", label: t("Yes") },
+                    { value: "false", label: t("No") },
                   ]
                 : options.map((opt) => ({
                     value: opt.code,
@@ -220,6 +220,7 @@ const StepValues = ({
         {t(
           "Match Excel values to the program's options. Suggested matches are filled in for you — only change what looks wrong."
         )}
+
       </p>
 
       {needsAction.length === 0 ? (
