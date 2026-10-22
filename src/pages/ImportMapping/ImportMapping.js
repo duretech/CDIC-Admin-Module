@@ -206,7 +206,7 @@ const ImportMapping = () => {
       await cacheProgramMeta(programId);
 
       if (state.mode === "edit" || state.mode === "duplicate") {
-        const { template, warnings } = alignTemplateToInspect(state.template, inspect);
+        const { template, warnings } = alignTemplateToInspect(state.template, inspect, t);
         const nextTemplate = ensureTemplateDefaults({
           ...template,
           programUid: programId,

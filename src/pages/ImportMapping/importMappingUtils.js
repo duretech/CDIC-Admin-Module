@@ -395,7 +395,7 @@ export const mergeSuggestOntoInspect = (suggestTemplate, inspect) => {
   return draft;
 };
 
-export const alignTemplateToInspect = (template, inspect) => {
+export const alignTemplateToInspect = (template, inspect, t) => {
   const aligned = ensureTemplateDefaults(
     JSON.parse(JSON.stringify(template || emptyTemplate()))
   );
