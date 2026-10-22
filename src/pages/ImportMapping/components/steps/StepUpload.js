@@ -102,7 +102,7 @@ const StepUpload = ({
             </p>
           ) : (
             <Form.Group className="mb-2">
-              <Form.Label>Choose template</Form.Label>
+              <Form.Label>{t("Choose template")}</Form.Label>
               <Select
                 classNamePrefix="im-select"
                 isDisabled={busy}

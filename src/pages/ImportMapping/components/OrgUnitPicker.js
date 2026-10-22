@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Select from "react-select";
+import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
 import { listProgramOrgUnits } from "../importMappingApi";
 
 const OrgUnitPicker = ({
@@ -8,12 +9,15 @@ const OrgUnitPicker = ({
   onChange,
   disabled,
   required = false,
-  label = "Org unit",
-  placeholder = "Search org unit…",
+  label,
+  placeholder,
 }) => {
+  const { t } = useCaseInsensitiveTranslation();
   const [units, setUnits] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const resolvedLabel = label != null ? label : t("Org unit");
+  const resolvedPlaceholder = placeholder != null ? placeholder : t("Search org unit…");
 
   useEffect(() => {
     if (!programUid) {
@@ -30,7 +34,7 @@ const OrgUnitPicker = ({
       .catch(() => {
         if (!cancelled) {
           setUnits([]);
-          setLoadError("Could not load organisation units");
+          setLoadError(t("Could not load organisation units"));
         }
       })
       .finally(() => {
@@ -39,7 +43,7 @@ const OrgUnitPicker = ({
     return () => {
       cancelled = true;
     };
-  }, [programUid]);
+  }, [programUid, t]);
 
   const options = useMemo(
     () =>
@@ -60,9 +64,9 @@ const OrgUnitPicker = ({
 
   return (
     <div className="im-org-picker">
-      {label && (
+      {resolvedLabel && (
         <label className="form-label">
-          {label}
+          {resolvedLabel}
           {required ? " *" : ""}
         </label>
       )}
@@ -77,8 +81,8 @@ const OrgUnitPicker = ({
         options={options}
         value={selected}
         onChange={(opt) => onChange(opt?.value || "")}
-        placeholder={loading ? "Loading…" : placeholder}
-        noOptionsMessage={() => (loadError ? loadError : "No org units")}
+        placeholder={loading ? t("Loading…") : resolvedPlaceholder}
+        noOptionsMessage={() => (loadError ? loadError : t("No org units"))}
         styles={{
           menuPortal: (base) => ({ ...base, zIndex: 9999 }),
         }}

@@ -169,14 +169,14 @@ const StepImportResult = ({
 
       <div className="d-flex flex-wrap gap-2 align-items-end mb-2 mt-3">
         <Form.Group className="mb-0 im-filter-select">
-          <Form.Label className="small mb-1">Filter by sheet</Form.Label>
+          <Form.Label className="small mb-1">{t("Filter by sheet")}</Form.Label>
           <Select
             classNamePrefix="im-select"
             isSearchable
             isClearable
             menuPortalTarget={typeof document !== "undefined" ? document.body : null}
             menuPosition="fixed"
-            placeholder="All sheets"
+            placeholder={t("All sheets")}
             options={sheets.map((s) => ({ value: s, label: s }))}
             value={
               sheetFilter ? { value: sheetFilter, label: sheetFilter } : null

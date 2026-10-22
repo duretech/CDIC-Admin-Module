@@ -126,110 +126,111 @@ const StepValidate = ({
             value={selectedOrgUnit || ""}
             required
             disabled={busy}
-            label="Org unit for this upload"
+            label={t("Org unit for this upload")}
             onChange={onSelectedOrgUnit}
           />
           {!selectedOrgUnit && (
             <Form.Text className="text-danger d-block mt-1">
-              Select an org unit before validating or importing.
+              {t("Select an org unit before validating or importing.")}
             </Form.Text>
           )}
           {orgUnitNeedsRevalidate && result && (
             <Alert variant="warning" className="mt-2 mb-0">
-              Org unit changed — run the dry run again before importing.
+              {t("Org unit changed — run the dry run again before importing.")}
             </Alert>
           )}
         </Form.Group>
       ) : (
         <Alert variant="info" className="mb-3">
-          Org units are taken from column{" "}
-          <strong>{orgColumnHeader || "Org unit"}</strong>.
+          {t("Org units are taken from column")}{" "}
+          <strong>{orgColumnHeader || t("Org unit")}</strong>.
         </Alert>
       )}
 
       {needsValidate && (
         <div className="im-step__actions mb-3">
           <Button variant="outline-secondary" disabled={busy} onClick={onBackToMapping}>
-            Back to mapping
+            {t("Back to mapping")}
           </Button>
           <Button
             className="nextbtn"
             disabled={busy || !orgUnitReady}
             onClick={onValidate}
           >
-            Validate
+            {t("Validate")}
           </Button>
         </div>
       )}
 
       {!result && !needsValidate && (
-        <Alert variant="secondary">Run validation to see results here.</Alert>
+        <Alert variant="secondary">{t("Run validation to see results here.")}</Alert>
       )}
 
       {result && !orgUnitNeedsRevalidate && (
         <>
           <Alert variant={statusVariant(displayStatus)} className="d-flex align-items-center gap-2">
-            <Badge bg={statusVariant(displayStatus)}>{displayStatus}</Badge>
+            <Badge bg={statusVariant(displayStatus)}>{t(displayStatus)}</Badge>
             <span>
-              Mode {result.mode || "VALIDATE"} — {result.rowsRead ?? 0} rows read,{" "}
-              {result.rowsWithErrors ?? 0} with errors
+              {t("Mode")} {t(result.mode) || t("VALIDATE")} — {result.rowsRead ?? 0}{" "}
+              {t("rows read")}, {result.rowsWithErrors ?? 0} {t("with errors")}
             </span>
           </Alert>
 
           {orgUnitSummary && (
             <Alert variant="secondary" className="mb-3">
-              {orgUnitSummary}
+              {t(orgUnitSummary)}
             </Alert>
           )}
 
           {generatedSummary && (
             <Alert variant="info" className="mb-3">
-              {generatedSummary}.
+              {t(generatedSummary)}.
             </Alert>
           )}
 
           {ignoredGeneratedCount > 0 && (
             <Alert variant="info" className="mb-3">
-              {ignoredGeneratedCount} auto-generate / random-value message
-              {ignoredGeneratedCount === 1 ? "" : "s"} hidden — those attributes are filled for new
-              patients on import.
+              {ignoredGeneratedCount}{" "}
+              {ignoredGeneratedCount === 1
+                ? t("auto-generate / random-value message hidden — those attributes are filled for new patients on import.")
+                : t("auto-generate / random-value messages hidden — those attributes are filled for new patients on import.")}
             </Alert>
           )}
 
           <div className="im-summary-grid">
             <div className="im-summary-card">
-              <div className="im-summary-card__label">Rows read</div>
+              <div className="im-summary-card__label">{t("Rows read")}</div>
               <div className="im-summary-card__value">{result.rowsRead ?? 0}</div>
             </div>
             <div className="im-summary-card">
-              <div className="im-summary-card__label">Rows with errors</div>
+              <div className="im-summary-card__label">{t("Rows with errors")}</div>
               <div className="im-summary-card__value">{result.rowsWithErrors ?? 0}</div>
             </div>
             <div className="im-summary-card">
-              <div className="im-summary-card__label">Patients</div>
+              <div className="im-summary-card__label">{t("Patients")}</div>
               <div className="im-summary-card__value">
-                {patients.new ?? 0} new / {patients.existing ?? 0} existing /{" "}
-                {patients.rejected ?? 0} rejected
+                {patients.new ?? 0} {t("new")} / {patients.existing ?? 0} {t("existing")} /{" "}
+                {patients.rejected ?? 0} {t("rejected")}
               </div>
             </div>
             <div className="im-summary-card">
-              <div className="im-summary-card__label">Events</div>
+              <div className="im-summary-card__label">{t("Events")}</div>
               <div className="im-summary-card__value">
-                {events.valid ?? 0} valid / {events.rejected ?? 0} rejected
+                {events.valid ?? 0} {t("valid")} / {events.rejected ?? 0} {t("rejected")}
               </div>
             </div>
           </div>
 
           <div className="d-flex flex-wrap gap-2 align-items-end mb-2 mt-3">
             <Form.Group className="mb-0 im-filter-select">
-              <Form.Label className="small mb-1">Filter by sheet</Form.Label>
+              <Form.Label className="small mb-1">{t("Filter by sheet")}</Form.Label>
               <Select
                 classNamePrefix="im-select"
                 isSearchable
                 isClearable
                 menuPortalTarget={typeof document !== "undefined" ? document.body : null}
                 menuPosition="fixed"
-                placeholder="All sheets"
+                placeholder={t("All sheets")}
                 options={sheets.map((s) => ({ value: s, label: s }))}
                 value={
                   sheetFilter
@@ -250,14 +251,15 @@ const StepValidate = ({
                 target="_blank"
                 rel="noreferrer"
               >
-                Download error file
+                {t("Download error file")}
               </a>
             )}
           </div>
 
           {truncated && (
             <div className="text-muted small mb-2">
-              Showing {(result.errors || []).length} of {result.errorCount} errors
+              {t("Showing")} {(result.errors || []).length} {t("of")} {result.errorCount}{" "}
+              {t("errors")}
             </div>
           )}
 
@@ -266,11 +268,11 @@ const StepValidate = ({
               <thead>
                 <tr>
                   {[
-                    ["sheet", "Sheet"],
-                    ["row", "Row"],
-                    ["column", "Column"],
-                    ["value", "Value"],
-                    ["message", "Message"],
+                    ["sheet", t("Sheet")],
+                    ["row", t("Row")],
+                    ["column", t("Column")],
+                    ["value", t("Value")],
+                    ["message", t("Message")],
                   ].map(([key, label]) => (
                     <th key={key}>
                       <button type="button" className="im-sort-btn" onClick={() => toggleSort(key)}>
@@ -285,7 +287,7 @@ const StepValidate = ({
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-muted">
-                      No errors
+                      {t("No errors")}
                     </td>
                   </tr>
                 )}
@@ -309,26 +311,26 @@ const StepValidate = ({
             disabled={busy}
             checked={Boolean(pushDataset)}
             onChange={(e) => onPushDataset(e.target.checked)}
-            label="Also update dataset"
+            label={t("Also update dataset")}
           />
 
           <div className="im-step__actions">
             <Button variant="outline-secondary" disabled={busy} onClick={onBackToMapping}>
-              Back to mapping
+              {t("Back to mapping")}
             </Button>
             <Button
               variant="outline-primary"
               disabled={busy || !orgUnitReady}
               onClick={onValidate}
             >
-              Re-validate
+              {t("Re-validate")}
             </Button>
             <Button
               className="nextbtn"
               disabled={busy || !orgUnitReady || !canImportFromResult(result)}
               onClick={onImport}
             >
-              Import
+              {t("Import")}
             </Button>
           </div>
         </>
