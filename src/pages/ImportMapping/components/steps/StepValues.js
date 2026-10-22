@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Badge, Button, Form } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import { columnsNeedingValues, suggestValueMapEntry } from "../../importMappingUtils";
+
+const SELECT_MENU_PORTAL = {
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+};
 
 const selectValue = (valueMap, fileValue) => {
   if (valueMap[fileValue] === undefined) return "__unset__";
@@ -142,15 +147,35 @@ const StepValues = ({
                 </div>
               );
             }
+            const valueOptions = [
+              { value: "__unset__", label: "Choose…" },
+              { value: "__skip__", label: "Skip this value" },
+              ...(isBool
+                ? [
+                    { value: "true", label: "Yes" },
+                    { value: "false", label: "No" },
+                  ]
+                : options.map((opt) => ({
+                    value: opt.code,
+                    label: opt.name,
+                  }))),
+            ];
+            const current = selectValue(valueMap, value);
+            const selected = valueOptions.find((o) => o.value === current) || valueOptions[0];
             return (
               <div className="im-map-pair" key={`${row.column.header}-${value}`}>
                 <label className="im-map-pair__from">{String(value)}</label>
-                <Form.Select
-                  size="sm"
-                  disabled={busy || !editable}
-                  value={selectValue(valueMap, value)}
-                  onChange={(e) => {
-                    const v = e.target.value;
+                <Select
+                  className="im-column-select"
+                  classNamePrefix="im-select"
+                  isDisabled={busy || !editable}
+                  isSearchable
+                  menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                  menuPosition="fixed"
+                  options={valueOptions}
+                  value={selected}
+                  onChange={(opt) => {
+                    const v = opt?.value ?? "__unset__";
                     if (v === "__unset__") {
                       setMapValue(row.sheet, row.column.header, value, undefined);
                     } else if (v === "__skip__") {
@@ -159,22 +184,8 @@ const StepValues = ({
                       setMapValue(row.sheet, row.column.header, value, v);
                     }
                   }}
-                >
-                  <option value="__unset__">{t("Choose…")}</option>
-                  <option value="__skip__">{t("Skip this value")}</option>
-                  {isBool ? (
-                    <>
-                      <option value="true">{t("Yes")}</option>
-                      <option value="false">{t("No")}</option>
-                    </>
-                  ) : (
-                    options.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.name}
-                      </option>
-                    ))
-                  )}
-                </Form.Select>
+                  styles={SELECT_MENU_PORTAL}
+                />
               </div>
             );
           })}

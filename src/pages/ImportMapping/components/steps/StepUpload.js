@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import ApiErrorAlert from "../ApiErrorAlert";
 
@@ -101,18 +102,27 @@ const StepUpload = ({
             </p>
           ) : (
             <Form.Group className="mb-2">
-              <Form.Label>{t("Choose template")}</Form.Label>
-              <Form.Select
-                value={pickedMatch || matchingTemplates[0].key}
-                onChange={(e) => setPickedMatch(e.target.value)}
-                disabled={busy}
-              >
-                {matchingTemplates.map((match) => (
-                  <option key={match.key} value={match.key}>
-                    {match.name}
-                  </option>
-                ))}
-              </Form.Select>
+              <Form.Label>Choose template</Form.Label>
+              <Select
+                classNamePrefix="im-select"
+                isDisabled={busy}
+                isSearchable
+                menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                menuPosition="fixed"
+                options={matchingTemplates.map((t) => ({
+                  value: t.key,
+                  label: t.name,
+                }))}
+                value={
+                  matchingTemplates
+                    .map((t) => ({ value: t.key, label: t.name }))
+                    .find((o) => o.value === (pickedMatch || matchingTemplates[0].key)) || null
+                }
+                onChange={(opt) => setPickedMatch(opt?.value || "")}
+                styles={{
+                  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                }}
+              />
             </Form.Group>
           )}
           <div className="d-flex gap-2 flex-wrap">

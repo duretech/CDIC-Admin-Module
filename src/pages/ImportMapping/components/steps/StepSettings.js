@@ -1,12 +1,22 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   attrDisplayName,
+  clearOrgUnitColumnMappings,
+  findOrgUnitMappings,
   generatedAttributes,
   isGeneratedAttribute,
+  sheetsMissingPatientIdLink,
+  validatePatientIdForSettings,
 } from "../../importMappingUtils";
 import ApiErrorAlert from "../ApiErrorAlert";
+import OrgUnitPicker from "../OrgUnitPicker";
+
+const SELECT_MENU_PORTAL = {
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+};
 
 const IDENTITY_HELP = {
   CLIENT_UID:
@@ -53,6 +63,47 @@ const StepSettings = ({
   }, [template.randomValues]);
 
   const autoGenerate = template.defaults?.autoGenerate !== false;
+  const orgUnitSource =
+    template.orgUnitSource === "SELECTED" ? "SELECTED" : "COLUMN";
+  const [columnHint, setColumnHint] = useState(false);
+  const clientUidMissingLink = useMemo(
+    () =>
+      template.patientIdentity?.type === "CLIENT_UID"
+        ? sheetsMissingPatientIdLink(template)
+        : [],
+    [template]
+  );
+
+  const setOrgUnitSource = (source) => {
+    if (source === orgUnitSource) return;
+    if (source === "SELECTED") {
+      const mapped = findOrgUnitMappings(template);
+      if (mapped.length) {
+        const ok = window.confirm(
+          `One or more columns are mapped to Org unit (${mapped
+            .map((m) => `'${m.header}'`)
+            .join(", ")}). Set them to Ignore and select the org unit when uploading?`
+        );
+        if (!ok) return;
+      }
+      const cleared = clearOrgUnitColumnMappings(template);
+      onChange({
+        ...cleared,
+        orgUnitSource: "SELECTED",
+        defaults: { ...(cleared.defaults || {}) },
+      });
+      setColumnHint(false);
+      return;
+    }
+    const defaults = { ...(template.defaults || {}) };
+    delete defaults.orgUnit;
+    onChange({
+      ...template,
+      orgUnitSource: "COLUMN",
+      defaults,
+    });
+    setColumnHint(true);
+  };
 
   const applyDateFormats = (text) => {
     setDateFormatsText(text);
@@ -91,6 +142,11 @@ const StepSettings = ({
       !template.patientIdentity?.attribute
     ) {
       setLocalError("Choose the unique attribute for patient identity");
+      return;
+    }
+    const patientIdErrors = validatePatientIdForSettings(template);
+    if (patientIdErrors.length) {
+      setLocalError(patientIdErrors[0]);
       return;
     }
     const badRandom = randomEntries.find(
@@ -194,56 +250,133 @@ const StepSettings = ({
         <Form.Text muted className="d-block mt-1">
           {t(IDENTITY_HELP[template.patientIdentity?.type || "ROW_KEY"])}
         </Form.Text>
+        {template.patientIdentity?.type === "CLIENT_UID" &&
+          clientUidMissingLink.length > 0 && (
+            <Alert variant="danger" className="mt-2 mb-0">
+              Client uid needs a Patient ID column holding the DHIS2 uid
+              {clientUidMissingLink.length === 1
+                ? ` (missing on '${clientUidMissingLink[0].sheet}')`
+                : ` (missing on ${clientUidMissingLink.length} sheets)`}
+              . Map it in the Columns step before saving.
+            </Alert>
+          )}
         {template.patientIdentity?.type === "ROW_KEY" && (
           <Alert variant="warning" className="mt-2 mb-0">
             {t("Re-uploading the same file will create duplicate patients.")}
           </Alert>
         )}
         {template.patientIdentity?.type === "ATTRIBUTE" && (
-          <Form.Select
-            className="mt-2"
-            disabled={busy}
-            value={template.patientIdentity?.attribute || ""}
-            onChange={(e) =>
+          <Select
+            className="mt-2 im-settings-select"
+            classNamePrefix="im-select"
+            isDisabled={busy}
+            isSearchable
+            isClearable
+            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+            menuPosition="fixed"
+            placeholder="Select attribute…"
+            options={uniqueAttrs.map((a) => ({
+              value: a.id,
+              label: `${attrDisplayName(a)}${a.unique ? " (unique)" : ""}`,
+            }))}
+            value={
+              uniqueAttrs
+                .map((a) => ({
+                  value: a.id,
+                  label: `${attrDisplayName(a)}${a.unique ? " (unique)" : ""}`,
+                }))
+                .find((o) => o.value === template.patientIdentity?.attribute) || null
+            }
+            onChange={(opt) =>
               onChange({
                 ...template,
                 patientIdentity: {
                   type: "ATTRIBUTE",
-                  attribute: e.target.value,
+                  attribute: opt?.value || "",
                 },
               })
             }
-          >
-            <option value="">{t("Select attribute")}</option>
-            {uniqueAttrs.map((a) => (
-              <option key={a.id} value={a.id}>
-                {t(attrDisplayName(a))}
-                {a.unique ? ` (${t("unique")})` : ""}
-              </option>
-            ))}
-          </Form.Select>
+            styles={SELECT_MENU_PORTAL}
+          />
         )}
       </Form.Group>
 
       <Form.Group className="mb-3">
-        <Form.Label>{t("Default event status")}</Form.Label>
-        <Form.Select
+        <Form.Label>Org unit *</Form.Label>
+        <Form.Check
+          type="radio"
+          name="orgUnitSource"
+          id="org-source-selected"
           disabled={busy}
-          value={template.defaults?.eventStatus || "COMPLETED"}
-          onChange={(e) =>
+          label="Select the org unit when uploading"
+          checked={orgUnitSource === "SELECTED"}
+          onChange={() => setOrgUnitSource("SELECTED")}
+        />
+        <Form.Check
+          type="radio"
+          name="orgUnitSource"
+          id="org-source-column"
+          disabled={busy}
+          label="Take it from a column in the sheet"
+          checked={orgUnitSource === "COLUMN"}
+          onChange={() => setOrgUnitSource("COLUMN")}
+        />
+        {orgUnitSource === "SELECTED" && (
+          <div className="mt-2">
+            <OrgUnitPicker
+              programUid={template.programUid || programMeta?.id}
+              value={template.defaults?.orgUnit || ""}
+              disabled={busy}
+              label="Default org unit (optional)"
+              placeholder="Pre-fill on dry run…"
+              onChange={(uid) => {
+                const defaults = { ...(template.defaults || {}) };
+                if (uid) defaults.orgUnit = uid;
+                else delete defaults.orgUnit;
+                onChange({ ...template, defaults });
+              }}
+            />
+            <Form.Text muted className="d-block mt-1">
+              You can still change the org unit for each upload on the dry run step.
+            </Form.Text>
+          </div>
+        )}
+        {orgUnitSource === "COLUMN" && columnHint && (
+          <Alert variant="info" className="mt-2 mb-0">
+            Map a column to Org unit in the Columns step.
+          </Alert>
+        )}
+      </Form.Group>
+
+      <Form.Group className="mb-3">
+        <Form.Label>Default event status</Form.Label>
+        <Select
+          className="im-settings-select"
+          classNamePrefix="im-select"
+          isDisabled={busy}
+          isSearchable={false}
+          menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+          menuPosition="fixed"
+          options={[
+            { value: "COMPLETED", label: "COMPLETED" },
+            { value: "ACTIVE", label: "ACTIVE" },
+          ]}
+          value={{
+            value: template.defaults?.eventStatus || "COMPLETED",
+            label: template.defaults?.eventStatus || "COMPLETED",
+          }}
+          onChange={(opt) =>
             onChange({
               ...template,
               defaults: {
                 ...(template.defaults || {}),
-                eventStatus: e.target.value,
+                eventStatus: opt?.value || "COMPLETED",
               },
             })
           }
-        >
-          <option value="COMPLETED">{t("COMPLETED")}</option>
-          <option value="ACTIVE">{t("ACTIVE")}</option>
-        </Form.Select>
-        <Form.Text muted>{t("Used when no Event status column is mapped.")}</Form.Text>
+          styles={SELECT_MENU_PORTAL}
+        />
+        <Form.Text muted>Used when no Event status column is mapped.</Form.Text>
       </Form.Group>
 
       <Form.Group className="mb-3">
@@ -296,23 +429,31 @@ const StepSettings = ({
         </Form.Text>
         {randomEntries.map((row, index) => (
           <div className="im-random-row" key={`rand-${index}`}>
-            <Form.Select
-              size="sm"
-              disabled={busy}
-              value={row.uid}
-              onChange={(e) => {
+            <Select
+              className="im-settings-select"
+              classNamePrefix="im-select"
+              isDisabled={busy}
+              isSearchable
+              isClearable
+              menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+              menuPosition="fixed"
+              placeholder="Select attribute…"
+              options={randomableAttrs.map((a) => ({
+                value: a.id,
+                label: attrDisplayName(a),
+              }))}
+              value={
+                randomableAttrs
+                  .map((a) => ({ value: a.id, label: attrDisplayName(a) }))
+                  .find((o) => o.value === row.uid) || null
+              }
+              onChange={(opt) => {
                 const next = [...randomEntries];
-                next[index] = { ...next[index], uid: e.target.value };
+                next[index] = { ...next[index], uid: opt?.value || "" };
                 setRandomEntries(next);
               }}
-            >
-              <option value="">{t("Select attribute")}</option>
-              {randomableAttrs.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {t(attrDisplayName(a))}
-                </option>
-              ))}
-            </Form.Select>
+              styles={SELECT_MENU_PORTAL}
+            />
             <Form.Control
               size="sm"
               disabled={busy}
@@ -359,8 +500,12 @@ const StepSettings = ({
         <Button variant="outline-primary" disabled={busy} onClick={onValidateWithoutSaving}>
           {t("Validate without saving")}
         </Button>
-        <Button className="nextbtn" disabled={busy} onClick={save}>
-          {isEditing ? t("Update template") : t("Save template")}
+        <Button
+          className="nextbtn"
+          disabled={busy || clientUidMissingLink.length > 0}
+          onClick={save}
+        >
+          {isEditing ? "Update template" : "Save template"}
         </Button>
       </div>
     </div>

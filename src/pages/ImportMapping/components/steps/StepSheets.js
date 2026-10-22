@@ -1,12 +1,27 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Badge, Button, Form } from "react-bootstrap";
+import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
-import { validateSheetsStep } from "../../importMappingUtils";
+import {
+  clearRemovedStageColumnMappings,
+  isSheetUsed,
+  sheetStageUids,
+  validateSheetsStep,
+} from "../../importMappingUtils";
 
 const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, busy }) => {
   const { t } = useCaseInsensitiveTranslation();
   const [showIgnored, setShowIgnored] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const stageOptions = useMemo(
+    () =>
+      (programMeta?.stages || []).map((stage) => ({
+        value: stage.id,
+        label: `${stage.name}${stage.repeatable ? " (repeatable)" : ""}`,
+      })),
+    [programMeta]
+  );
 
   const sheetRows = useMemo(() => {
     return (template.sheets || []).map((sheet) => {
@@ -17,15 +32,24 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     });
   }, [template, inspect]);
 
-  const usedRows = sheetRows.filter((r) => r.sheet.role && r.sheet.role !== "IGNORE");
-  const ignoredRows = sheetRows.filter((r) => !r.sheet.role || r.sheet.role === "IGNORE");
-  const liveErrors = useMemo(() => validateSheetsStep(template, t), [template, t]);
+  const usedRows = sheetRows.filter((r) => isSheetUsed(r.sheet));
+  const ignoredRows = sheetRows.filter((r) => !isSheetUsed(r.sheet));
+  const liveErrors = useMemo(() => validateSheetsStep(template), [template]);
   const ready = liveErrors.length === 0;
 
-  const updateSheet = (sheetName, patch) => {
-    const sheets = (template.sheets || []).map((s) =>
-      s.sheet === sheetName ? { ...s, ...patch } : s
-    );
+  const updateSheet = (sheetName, patch, previousStages) => {
+    const sheets = (template.sheets || []).map((s) => {
+      if (s.sheet !== sheetName) return s;
+      let next = { ...s, ...patch };
+      if (patch.stages != null) {
+        next = clearRemovedStageColumnMappings(
+          next,
+          previousStages != null ? previousStages : sheetStageUids(s),
+          patch.stages
+        );
+      }
+      return next;
+    });
     onChange({ ...template, sheets });
   };
 
@@ -44,9 +68,11 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
 
   const renderSheetRow = (row, compactIgnored = false) => {
     const { sheet, info } = row;
-    const needsStage = sheet.role === "STAGE" && !sheet.stageUid;
-    const stageName = (programMeta?.stages || []).find((s) => s.id === sheet.stageUid)?.name;
     const dataRows = info?.dataRows ?? 0;
+    const stages = sheetStageUids(sheet);
+    const stageNames = stages
+      .map((id) => (programMeta?.stages || []).find((s) => s.id === id)?.name || id)
+      .filter(Boolean);
 
     if (compactIgnored) {
       return (
@@ -59,31 +85,22 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
               {info?.hidden ? ` · ${t("hidden")}` : ""}
             </span>
           </div>
-          <Form.Select
+          <Button
             size="sm"
+            variant="outline-secondary"
             disabled={busy}
-            value={sheet.role || "IGNORE"}
-            onChange={(e) => {
-              const role = e.target.value;
-              updateSheet(sheet.sheet, {
-                role,
-                stageUid: role === "STAGE" ? sheet.stageUid || "" : "",
-              });
-            }}
+            onClick={() =>
+              updateSheet(sheet.sheet, { registration: true, stages: sheet.stages || [] })
+            }
           >
-            <option value="IGNORE">{t("Ignore")}</option>
-            <option value="REGISTRATION">{t("Registration")}</option>
-            <option value="STAGE">{t("Program stage")}</option>
-          </Form.Select>
+            Use sheet
+          </Button>
         </div>
       );
     }
 
     return (
-      <div
-        className={`im-map-block ${needsStage ? "im-map-block--warn" : ""}`}
-        key={sheet.sheet}
-      >
+      <div className="im-map-block im-map-block--sheet" key={sheet.sheet}>
         <div className="im-map-block__label">
           <span className="im-map-block__field">{sheet.sheet}</span>
           <span className="im-map-block__target">
@@ -94,51 +111,50 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
               {t("Hidden")}
             </Badge>
           )}
-          {sheet.role === "STAGE" && stageName && (
-            <span className="im-map-block__match">{stageName}</span>
+          {sheet.registration && (
+            <span className="im-map-block__match">Registration</span>
+          )}
+          {stageNames.length > 0 && (
+            <span className="im-map-block__match">{stageNames.join(", ")}</span>
           )}
         </div>
 
-        <div className="im-sheet-controls">
-          <div className="im-sheet-control">
-            <label>{t("Use as")}</label>
-            <Form.Select
-              size="sm"
+        <div className="im-sheet-controls im-sheet-controls--multi">
+          <div className="im-sheet-control im-sheet-control--check">
+            <label htmlFor={`reg-${sheet.sheet}`}>Registration</label>
+            <Form.Check
+              type="checkbox"
+              id={`reg-${sheet.sheet}`}
               disabled={busy}
-              value={sheet.role || "IGNORE"}
-              onChange={(e) => {
-                const role = e.target.value;
-                updateSheet(sheet.sheet, {
-                  role,
-                  stageUid: role === "STAGE" ? sheet.stageUid || "" : "",
-                });
-              }}
-            >
-              <option value="REGISTRATION">{t("Registration")}</option>
-              <option value="STAGE">{t("Program stage")}</option>
-              <option value="IGNORE">{t("Ignore")}</option>
-            </Form.Select>
+              label="Each row is a patient"
+              checked={Boolean(sheet.registration)}
+              onChange={(e) =>
+                updateSheet(sheet.sheet, { registration: e.target.checked })
+              }
+            />
           </div>
 
-          {sheet.role === "STAGE" && (
-            <div className="im-sheet-control">
-              <label>{t("Stage")} *</label>
-              <Form.Select
-                size="sm"
-                disabled={busy}
-                value={sheet.stageUid || ""}
-                onChange={(e) => updateSheet(sheet.sheet, { stageUid: e.target.value })}
-              >
-                <option value="">{t("Select stage")}</option>
-                {(programMeta?.stages || []).map((stage) => (
-                  <option key={stage.id} value={stage.id}>
-                    {stage.name}
-                    {stage.repeatable ? ` (${t("repeatable")})` : ""}
-                  </option>
-                ))}
-              </Form.Select>
-            </div>
-          )}
+          <div className="im-sheet-control im-sheet-control--wide">
+            <label>Program stages</label>
+            <Select
+              isMulti
+              isDisabled={busy}
+              isSearchable
+              classNamePrefix="im-select"
+              menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+              menuPosition="fixed"
+              options={stageOptions}
+              value={stageOptions.filter((o) => stages.includes(o.value))}
+              onChange={(selected) => {
+                const nextStages = (selected || []).map((o) => o.value);
+                updateSheet(sheet.sheet, { stages: nextStages }, stages);
+              }}
+              placeholder="Select one or more stages…"
+              styles={{
+                menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+              }}
+            />
+          </div>
 
           {showAdvanced && (
             <div className="im-sheet-control im-sheet-control--narrow">
@@ -159,11 +175,6 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             </div>
           )}
         </div>
-        {needsStage && (
-          <div className="text-danger small mt-2">
-            {t("Choose which program stage this sheet belongs to.")}
-          </div>
-        )}
       </div>
     );
   };
@@ -172,14 +183,15 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     <div className="im-step">
       <h5 className="mb-1">{t("Sheets")}</h5>
       <p className="text-muted mb-3">
-        {t(
-          "Tell us which sheets hold patients (Registration) or events (Program stage). Everything else can stay ignored. Several sheets may use the same stage."
-        )}
+        Registration: each row is a patient. Stages: each row gives one event per selected stage
+        that has data in that row. Both can be selected on one sheet.
       </p>
 
       {ready ? (
         <Alert variant="success" className="im-map-banner">
-          <strong>{t("All set.")}</strong> {importSummary()}
+          <strong>All set.</strong>{" "}
+          {usedRows.length} sheet{usedRows.length === 1 ? "" : "s"} will be imported
+          {ignoredRows.length ? `; ${ignoredRows.length} ignored` : ""}.
         </Alert>
       ) : (
         <Alert variant="warning" className="im-map-banner">
@@ -203,30 +215,25 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             {showAdvanced ? t("Hide header row options") : t("Show header row options")}
           </button>
         </div>
-        {usedRows.length === 0 ? (
-          <div className="im-map-quiet-list">
-            {t("No sheets selected yet. Change an ignored sheet to Registration or Program stage below.")}
-          </div>
-        ) : (
-          usedRows.map((row) => renderSheetRow(row, false))
+        {(usedRows.length ? usedRows : ignoredRows).map((row) =>
+          renderSheetRow(row, false)
         )}
       </section>
 
-      {ignoredRows.length > 0 && (
+      {usedRows.length > 0 && ignoredRows.length > 0 && (
         <section className="im-map-section">
           <button
             type="button"
             className="im-map-toggle"
             onClick={() => setShowIgnored((v) => !v)}
           >
-            {showIgnored ? t("Hide") : t("Show")} {t("ignored sheets")} ({ignoredRows.length})
+            {showIgnored ? "Hide" : "Show"} unused sheets ({ignoredRows.length})
           </button>
           {showIgnored && (
             <div className="im-map-quiet-list">
               <p className="text-muted small mb-2">
-                {t(
-                  "Hidden or empty sheets default to Ignore. Change the role only if you need one of these."
-                )}
+                Neither Registration nor stages selected means the sheet is not used. Hidden or
+                empty sheets default to unused.
               </p>
               {ignoredRows.map((row) => renderSheetRow(row, true))}
             </div>

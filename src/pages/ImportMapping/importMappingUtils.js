@@ -45,11 +45,87 @@ export const isImportMappingAdmin = () => {
   }
 };
 
+export const isSheetUsed = (sheet) =>
+  Boolean(sheet?.registration) ||
+  (Array.isArray(sheet?.stages) && sheet.stages.filter(Boolean).length > 0);
+
+export const sheetStageUids = (sheet) =>
+  Array.isArray(sheet?.stages) ? sheet.stages.filter(Boolean) : [];
+
+const EVENT_SYSTEM_FIELDS = new Set(["EVENT_DATE", "EVENT_ID", "EVENT_STATUS"]);
+
+const migrateSheet = (sheet) => {
+  const next = { ...(sheet || {}) };
+
+  if (next.role != null || (next.stageUid != null && !Array.isArray(next.stages))) {
+    const role = next.role || "IGNORE";
+    if (role === "REGISTRATION") {
+      next.registration = true;
+      next.stages = [];
+    } else if (role === "STAGE") {
+      next.registration = false;
+      next.stages = next.stageUid ? [next.stageUid] : [];
+    } else if (role === "IGNORE") {
+      next.registration = false;
+      next.stages = [];
+    } else {
+      next.registration = Boolean(next.registration);
+      next.stages = Array.isArray(next.stages)
+        ? next.stages.filter(Boolean)
+        : next.stageUid
+          ? [next.stageUid]
+          : [];
+    }
+  } else {
+    next.registration = Boolean(next.registration);
+    next.stages = Array.isArray(next.stages) ? next.stages.filter(Boolean) : [];
+  }
+
+  delete next.role;
+  delete next.stageUid;
+
+  const stages = sheetStageUids(next);
+  if (stages.length === 1) {
+    const stageUid = stages[0];
+    next.columns = (next.columns || []).map((col) => {
+      const t = col?.target;
+      if (!t || t.type === "IGNORE") return col;
+      if (t.type === "DATA_ELEMENT" && !t.stageUid) {
+        return { ...col, target: { ...t, stageUid } };
+      }
+      if (t.type === "SYSTEM" && EVENT_SYSTEM_FIELDS.has(t.field) && !t.stageUid) {
+        return { ...col, target: { ...t, stageUid } };
+      }
+      return col;
+    });
+  }
+
+  return next;
+};
+
+/** Convert legacy role/stageUid templates and normalise new fields. */
+export const migrateTemplateFormat = (template) => {
+  const next = template && typeof template === "object" ? { ...template } : {};
+  next.sheets = (next.sheets || []).map(migrateSheet);
+
+  if (!next.orgUnitSource) {
+    const hasOrgColumn = (next.sheets || []).some((sheet) =>
+      (sheet.columns || []).some(
+        (c) => c.target?.type === "SYSTEM" && c.target.field === "ORG_UNIT"
+      )
+    );
+    next.orgUnitSource = hasOrgColumn ? "COLUMN" : "SELECTED";
+  }
+
+  return next;
+};
+
 export const emptyTemplate = (programUid, fingerprint = "") => ({
   name: "",
   description: "",
   programUid: programUid || "",
   headerFingerprint: fingerprint || "",
+  orgUnitSource: "COLUMN",
   patientIdentity: { type: "ROW_KEY" },
   defaults: { eventStatus: "COMPLETED", dateFormats: [], autoGenerate: true },
   randomValues: {},
@@ -57,21 +133,35 @@ export const emptyTemplate = (programUid, fingerprint = "") => ({
 });
 
 export const ensureTemplateDefaults = (template) => {
-  const next = template && typeof template === "object" ? template : emptyTemplate();
-  return {
-    ...emptyTemplate(next.programUid, next.headerFingerprint),
-    ...next,
+  const migrated = migrateTemplateFormat(
+    template && typeof template === "object" ? template : emptyTemplate()
+  );
+  const next = {
+    ...emptyTemplate(migrated.programUid, migrated.headerFingerprint),
+    ...migrated,
     defaults: {
       eventStatus: "COMPLETED",
       dateFormats: [],
       autoGenerate: true,
-      ...(next.defaults || {}),
+      ...(migrated.defaults || {}),
     },
     randomValues:
-      next.randomValues && typeof next.randomValues === "object"
-        ? next.randomValues
+      migrated.randomValues && typeof migrated.randomValues === "object"
+        ? migrated.randomValues
         : {},
+    orgUnitSource:
+      migrated.orgUnitSource === "SELECTED" || migrated.orgUnitSource === "COLUMN"
+        ? migrated.orgUnitSource
+        : "COLUMN",
+    sheets: (migrated.sheets || []).map(migrateSheet),
   };
+
+  if (next.orgUnitSource !== "SELECTED" && next.defaults) {
+    const { orgUnit, ...restDefaults } = next.defaults;
+    next.defaults = restDefaults;
+  }
+
+  return next;
 };
 
 export const generatedAttributes = (programMeta) =>
@@ -107,7 +197,7 @@ export const attributeFillBadge = (attr, template) => {
 const translate = (t, key) => (typeof t === "function" ? t(key) : key);
 
 export const cloneTemplateForDuplicate = (template, t) => {
-  const copy = JSON.parse(JSON.stringify(template || {}));
+  const copy = JSON.parse(JSON.stringify(ensureTemplateDefaults(template || {})));
   delete copy.key;
   delete copy.createdAt;
   delete copy.createdBy;
@@ -130,10 +220,44 @@ export const findInspectSheet = (inspect, sheetName) =>
 
 export const targetKey = (target) => {
   if (!target || !target.type) return "IGNORE";
-  if (target.type === "SYSTEM") return `SYSTEM:${target.field}`;
+  if (target.type === "SYSTEM") {
+    return target.stageUid
+      ? `SYSTEM:${target.field}:${target.stageUid}`
+      : `SYSTEM:${target.field}`;
+  }
   if (target.type === "ATTRIBUTE") return `ATTRIBUTE:${target.uid}`;
-  if (target.type === "DATA_ELEMENT") return `DATA_ELEMENT:${target.uid}`;
+  if (target.type === "DATA_ELEMENT") {
+    return target.stageUid
+      ? `DATA_ELEMENT:${target.uid}:${target.stageUid}`
+      : `DATA_ELEMENT:${target.uid}`;
+  }
   return "IGNORE";
+};
+
+export const encodeTargetValue = (target) => targetKey(target);
+
+export const decodeTargetValue = (value) => {
+  if (!value || value === "IGNORE") return { type: "IGNORE" };
+  const parts = String(value).split(":");
+  const type = parts[0];
+  if (type === "SYSTEM") {
+    const field = parts[1];
+    const stageUid = parts[2];
+    if (!field) return { type: "IGNORE" };
+    return stageUid
+      ? { type: "SYSTEM", field, stageUid }
+      : { type: "SYSTEM", field };
+  }
+  if (type === "ATTRIBUTE") {
+    return parts[1] ? { type: "ATTRIBUTE", uid: parts[1] } : { type: "IGNORE" };
+  }
+  if (type === "DATA_ELEMENT") {
+    if (!parts[1]) return { type: "IGNORE" };
+    return parts[2]
+      ? { type: "DATA_ELEMENT", uid: parts[1], stageUid: parts[2] }
+      : { type: "DATA_ELEMENT", uid: parts[1] };
+  }
+  return { type: "IGNORE" };
 };
 
 export const isDateTarget = (target, programMeta) => {
@@ -170,8 +294,9 @@ export const getTargetMeta = (target, programMeta, stageUid) => {
   }
   if (target.type === "DATA_ELEMENT") {
     const stages = programMeta?.stages || [];
-    const stage = stageUid
-      ? stages.find((s) => s.id === stageUid)
+    const preferred = target.stageUid || stageUid;
+    const stage = preferred
+      ? stages.find((s) => s.id === preferred)
       : stages.find((s) => s.dataElements?.some((d) => d.id === target.uid));
     return stage?.dataElements?.find((d) => d.id === target.uid) || null;
   }
@@ -236,39 +361,44 @@ export const suggestValueMapEntry = (fileValue, meta) => {
   return undefined;
 };
 
+const emptyInspectSheet = (sheet) => ({
+  sheet: sheet.name,
+  registration: false,
+  stages: [],
+  headerRow: sheet.headerRow,
+  columns: (sheet.columns || [])
+    .filter((c) => c.header)
+    .map((c) => ({
+      header: c.header,
+      index: c.index,
+      confidence: "NONE",
+      target: { type: "IGNORE" },
+    })),
+});
+
 export const mergeSuggestOntoInspect = (suggestTemplate, inspect) => {
-  const draft = JSON.parse(JSON.stringify(suggestTemplate || emptyTemplate()));
+  const draft = ensureTemplateDefaults(
+    JSON.parse(JSON.stringify(suggestTemplate || emptyTemplate()))
+  );
   const inspectSheets = inspect?.sheets || [];
-  // Ensure every inspect sheet exists in the draft
   inspectSheets.forEach((sheet) => {
     const existing = draft.sheets.find(
       (s) => normalizeSheetName(s.sheet) === normalizeSheetName(sheet.name)
     );
     if (!existing) {
-      draft.sheets.push({
-        sheet: sheet.name,
-        role: sheet.hidden || !sheet.dataRows ? "IGNORE" : "IGNORE",
-        stageUid: "",
-        headerRow: sheet.headerRow,
-        columns: (sheet.columns || [])
-          .filter((c) => c.header)
-          .map((c) => ({
-            header: c.header,
-            index: c.index,
-            confidence: "NONE",
-            target: { type: "IGNORE" },
-          })),
-      });
-    } else {
-      if (existing.headerRow == null) existing.headerRow = sheet.headerRow;
+      draft.sheets.push(emptyInspectSheet(sheet));
+    } else if (existing.headerRow == null) {
+      existing.headerRow = sheet.headerRow;
     }
   });
   if (inspect?.fingerprint) draft.headerFingerprint = inspect.fingerprint;
   return draft;
 };
 
-export const alignTemplateToInspect = (template, inspect, t) => {
-  const aligned = JSON.parse(JSON.stringify(template || emptyTemplate()));
+export const alignTemplateToInspect = (template, inspect) => {
+  const aligned = ensureTemplateDefaults(
+    JSON.parse(JSON.stringify(template || emptyTemplate()))
+  );
   const warnings = [];
   const inspectSheets = inspect?.sheets || [];
 
@@ -286,7 +416,12 @@ export const alignTemplateToInspect = (template, inspect, t) => {
     (sheet.columns || []).forEach((col) => {
       if (col.target?.type === "IGNORE") return;
       const found = [...fileHeaders].some(
-        (h) => h.replace(/[*]/g, "").trim() === String(col.header || "").toLowerCase().replace(/[*]/g, "").trim()
+        (h) =>
+          h.replace(/[*]/g, "").trim() ===
+          String(col.header || "")
+            .toLowerCase()
+            .replace(/[*]/g, "")
+            .trim()
       );
       if (!found) {
         warnings.push(
@@ -301,20 +436,7 @@ export const alignTemplateToInspect = (template, inspect, t) => {
       (s) => normalizeSheetName(s.sheet) === normalizeSheetName(sheet.name)
     );
     if (!existing) {
-      aligned.sheets.push({
-        sheet: sheet.name,
-        role: "IGNORE",
-        stageUid: "",
-        headerRow: sheet.headerRow,
-        columns: (sheet.columns || [])
-          .filter((c) => c.header)
-          .map((c) => ({
-            header: c.header,
-            index: c.index,
-            confidence: "NONE",
-            target: { type: "IGNORE" },
-          })),
-      });
+      aligned.sheets.push(emptyInspectSheet(sheet));
     }
   });
 
@@ -322,95 +444,294 @@ export const alignTemplateToInspect = (template, inspect, t) => {
   return { template: aligned, warnings };
 };
 
-export const validateSheetsStep = (template, t) => {
-  const errors = [];
-  const used = (template.sheets || []).filter((s) => s.role !== "IGNORE");
-  if (!used.length) {
-    errors.push(translate(t, "Select at least one sheet that is not ignored"));
-  }
-  used.forEach((sheet) => {
-    if (sheet.role === "STAGE" && !sheet.stageUid) {
-      errors.push(
-        `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "choose a program stage")}`
-      );
-    }
+export const findOrgUnitMappings = (template) => {
+  const found = [];
+  (template?.sheets || []).forEach((sheet) => {
+    (sheet.columns || []).forEach((col) => {
+      if (col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT") {
+        found.push({ sheet: sheet.sheet, header: col.header });
+      }
+    });
   });
+  return found;
+};
+
+export const clearOrgUnitColumnMappings = (template) => ({
+  ...template,
+  sheets: (template.sheets || []).map((sheet) => ({
+    ...sheet,
+    columns: (sheet.columns || []).map((col) => {
+      if (col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT") {
+        const next = { ...col, target: { type: "IGNORE" } };
+        delete next.matchBy;
+        return next;
+      }
+      return col;
+    }),
+  })),
+});
+
+/** Reset columns mapped to removed stage fields / data elements to Ignore. */
+export const clearRemovedStageColumnMappings = (sheet, previousStages, nextStages) => {
+  const removed = new Set(
+    (previousStages || []).filter((id) => !(nextStages || []).includes(id))
+  );
+  if (!removed.size) return sheet;
+  return {
+    ...sheet,
+    columns: (sheet.columns || []).map((col) => {
+      const t = col.target;
+      if (!t || t.type === "IGNORE") return col;
+      if (t.stageUid && removed.has(t.stageUid)) {
+        const next = { ...col, target: { type: "IGNORE" } };
+        delete next.matchBy;
+        delete next.dateFormat;
+        delete next.valueMap;
+        return next;
+      }
+      return col;
+    }),
+  };
+};
+
+export const orgUnitColumnHeader = (template) => {
+  const first = findOrgUnitMappings(template)[0];
+  return first?.header || "";
+};
+
+export const formatOrgUnitResult = (orgUnit) => {
+  if (!orgUnit || typeof orgUnit !== "object") return "";
+  const source = String(orgUnit.source || "").toUpperCase();
+  if (source === "COLUMN") return "Org unit: from the sheet";
+  const name = orgUnit.name || orgUnit.id || "";
+  if (!name) return "Org unit: selected";
+  return `Org unit: ${name} (selected)`;
+};
+
+export const validateSheetsStep = (template) => {
+  const errors = [];
+  const used = (template.sheets || []).filter(isSheetUsed);
+  if (!used.length) {
+    errors.push("Select at least one sheet (Registration and/or Program stages)");
+  }
   return errors;
 };
 
-export const validateColumnsStep = (template, t) => {
+export const usedSheets = (template) => (template?.sheets || []).filter(isSheetUsed);
+
+/** Patient ID link column is required on every used sheet when 2+ sheets or CLIENT_UID. */
+export const isPatientIdLinkRequired = (template) => {
+  const used = usedSheets(template);
+  if (template?.patientIdentity?.type === "CLIENT_UID") return used.length > 0;
+  return used.length >= 2;
+};
+
+export const sheetPatientIdColumns = (sheet) =>
+  (sheet?.columns || []).filter(
+    (c) => c.target?.type === "SYSTEM" && c.target.field === "PATIENT_ID"
+  );
+
+export const sheetHasPatientIdLink = (sheet) => sheetPatientIdColumns(sheet).length === 1;
+
+export const sheetsMissingPatientIdLink = (template) =>
+  usedSheets(template).filter((sheet) => sheetPatientIdColumns(sheet).length === 0);
+
+/** Single used sheet, identity not CLIENT_UID, and no link column → info only. */
+export const showNoLinkColumnHint = (template) => {
+  const used = usedSheets(template);
+  if (used.length !== 1) return false;
+  if (template?.patientIdentity?.type === "CLIENT_UID") return false;
+  return sheetPatientIdColumns(used[0]).length === 0;
+};
+
+export const validateColumnsStep = (template) => {
   const errors = [];
   const warnings = [];
-  (template.sheets || [])
-    .filter((s) => s.role !== "IGNORE")
-    .forEach((sheet) => {
-      const cols = sheet.columns || [];
-      const patientIds = cols.filter(
-        (c) => c.target?.type === "SYSTEM" && c.target.field === "PATIENT_ID"
+  const orgSource = template.orgUnitSource === "SELECTED" ? "SELECTED" : "COLUMN";
+  const used = usedSheets(template);
+  const linkRequired = isPatientIdLinkRequired(template);
+  let orgUnitSheets = 0;
+
+  used.forEach((sheet) => {
+    const cols = sheet.columns || [];
+    const stages = sheetStageUids(sheet);
+
+    const patientIds = sheetPatientIdColumns(sheet);
+    if (patientIds.length > 1) {
+      errors.push(
+        `Sheet '${sheet.sheet}': map at most one column to Patient ID (link column)`
       );
-      if (patientIds.length !== 1) {
+    } else if (linkRequired && patientIds.length === 0) {
+      errors.push(
+        used.length >= 2
+          ? `Map a Patient ID (link) column on every sheet so rows of the same patient can be linked (missing on '${sheet.sheet}')`
+          : `Sheet '${sheet.sheet}': Client uid needs a Patient ID column holding the DHIS2 uid`
+      );
+    }
+
+    const orgCols = cols.filter(
+      (c) => c.target?.type === "SYSTEM" && c.target.field === "ORG_UNIT"
+    );
+    if (orgCols.length > 1) {
+      errors.push(`Sheet '${sheet.sheet}': map at most one column to Org unit`);
+    }
+    if (orgCols.length === 1) orgUnitSheets += 1;
+    if (orgSource === "SELECTED" && orgCols.length > 0) {
+      errors.push(
+        `Sheet '${sheet.sheet}': Org unit is selected at upload — set Org unit columns to Ignore`
+      );
+    }
+
+    const sharedEventDates = cols.filter(
+      (c) =>
+        c.target?.type === "SYSTEM" &&
+        c.target.field === "EVENT_DATE" &&
+        !c.target.stageUid
+    );
+    const sharedEventIds = cols.filter(
+      (c) =>
+        c.target?.type === "SYSTEM" &&
+        c.target.field === "EVENT_ID" &&
+        !c.target.stageUid
+    );
+    const sharedEventStatuses = cols.filter(
+      (c) =>
+        c.target?.type === "SYSTEM" &&
+        c.target.field === "EVENT_STATUS" &&
+        !c.target.stageUid
+    );
+
+    if (sharedEventDates.length > 1) {
+      errors.push(`Sheet '${sheet.sheet}': shared Event date is mapped more than once`);
+    }
+    if (sharedEventStatuses.length > 1) {
+      errors.push(`Sheet '${sheet.sheet}': shared Event status is mapped more than once`);
+    }
+    if (stages.length >= 2 && sharedEventIds.length > 0) {
+      errors.push(
+        `Sheet '${sheet.sheet}': Event ID cannot be shared when the sheet has multiple stages`
+      );
+    }
+
+    stages.forEach((stageUid) => {
+      const stageDates = cols.filter(
+        (c) =>
+          c.target?.type === "SYSTEM" &&
+          c.target.field === "EVENT_DATE" &&
+          c.target.stageUid === stageUid
+      );
+      if (stageDates.length > 1) {
         errors.push(
-          `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "map exactly one column to Patient ID")} (${translate(t, "found")} ${patientIds.length})`
+          `Sheet '${sheet.sheet}': Event date for a stage is mapped more than once`
         );
       }
-      if (sheet.role === "STAGE") {
-        const eventDates = cols.filter(
-          (c) => c.target?.type === "SYSTEM" && c.target.field === "EVENT_DATE"
-        );
-        if (eventDates.length !== 1) {
-          errors.push(
-            `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "map exactly one column to Event date")} (${translate(t, "found")} ${eventDates.length})`
-          );
-        }
-      }
-      const systemCounts = {};
-      cols.forEach((c) => {
-        if (c.target?.type === "SYSTEM") {
-          const key = c.target.field;
-          systemCounts[key] = (systemCounts[key] || 0) + 1;
-        }
-      });
-      Object.entries(systemCounts).forEach(([field, count]) => {
-        if (count > 1) {
-          errors.push(
-            `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "system field")} ${field} ${translate(t, "is mapped more than once")}`
-          );
-        }
-      });
-      const otherCounts = {};
-      cols.forEach((c) => {
-        if (c.target?.type === "ATTRIBUTE" || c.target?.type === "DATA_ELEMENT") {
-          const key = targetKey(c.target);
-          otherCounts[key] = (otherCounts[key] || 0) + 1;
-        }
-      });
-      Object.entries(otherCounts).forEach(([key, count]) => {
-        if (count > 1) {
-          warnings.push(
-            `${translate(t, "Sheet")} '${sheet.sheet}': ${key} ${translate(t, "is mapped more than once")}`
-          );
-        }
-      });
     });
+
+    const systemCounts = {};
+    cols.forEach((c) => {
+      if (c.target?.type === "SYSTEM") {
+        const key = targetKey(c.target);
+        systemCounts[key] = (systemCounts[key] || 0) + 1;
+      }
+    });
+    Object.entries(systemCounts).forEach(([key, count]) => {
+      if (count > 1) {
+        errors.push(
+          `Sheet '${sheet.sheet}': system field ${key.replace(/^SYSTEM:/, "")} is mapped more than once`
+        );
+      }
+    });
+
+    const otherCounts = {};
+    cols.forEach((c) => {
+      if (c.target?.type === "ATTRIBUTE" || c.target?.type === "DATA_ELEMENT") {
+        const key = targetKey(c.target);
+        otherCounts[key] = (otherCounts[key] || 0) + 1;
+      }
+    });
+    Object.entries(otherCounts).forEach(([key, count]) => {
+      if (count > 1) {
+        warnings.push(`Sheet '${sheet.sheet}': ${key} is mapped more than once`);
+      }
+    });
+  });
+
+  if (orgSource === "COLUMN" && orgUnitSheets === 0 && used.length) {
+    errors.push("Map at least one column to Org unit (or switch Org unit source in Settings)");
+  }
+
   return { errors, warnings };
 };
 
-export const mandatoryMappingWarnings = (template, programMeta, t) => {
-  const warnings = [];
-  if (!programMeta) return warnings;
+/**
+ * Stages with no own or shared Event date column — events will use today's date.
+ * Non-blocking hints for the Columns step.
+ */
+export const stagesMissingEventDate = (template, programMeta) => {
+  const hints = [];
+  const stageName = (uid) =>
+    (programMeta?.stages || []).find((s) => s.id === uid)?.name || uid;
+
+  usedSheets(template).forEach((sheet) => {
+    const cols = sheet.columns || [];
+    const hasSharedDate = cols.some(
+      (c) =>
+        c.target?.type === "SYSTEM" &&
+        c.target.field === "EVENT_DATE" &&
+        !c.target.stageUid
+    );
+    sheetStageUids(sheet).forEach((stageUid) => {
+      if (hasSharedDate) return;
+      const hasOwnDate = cols.some(
+        (c) =>
+          c.target?.type === "SYSTEM" &&
+          c.target.field === "EVENT_DATE" &&
+          c.target.stageUid === stageUid
+      );
+      if (!hasOwnDate) {
+        hints.push({
+          sheet: sheet.sheet,
+          stageUid,
+          stageName: stageName(stageUid),
+          message: `No event date column for ${stageName(stageUid)}: events will be dated today.`,
+        });
+      }
+    });
+  });
+
+  return hints;
+};
+
+/** Settings save: CLIENT_UID requires a link column on every used sheet. */
+export const validatePatientIdForSettings = (template) => {
+  if (template?.patientIdentity?.type !== "CLIENT_UID") return [];
+  return sheetsMissingPatientIdLink(template).map(
+    (sheet) =>
+      `Client uid needs a Patient ID column holding the DHIS2 uid (missing on '${sheet.sheet}')`
+  );
+};
+
+/** Unmapped mandatory attributes and compulsory data elements (structured for UI). */
+export const unmappedMandatoryFields = (template, programMeta) => {
+  const attributes = [];
+  const dataElements = [];
+  if (!programMeta) return { attributes, dataElements };
+
   const mappedAttr = new Set();
   const mappedDeByStage = {};
   const usedStages = new Set();
 
   (template.sheets || [])
-    .filter((s) => s.role !== "IGNORE")
+    .filter(isSheetUsed)
     .forEach((sheet) => {
-      if (sheet.role === "STAGE" && sheet.stageUid) usedStages.add(sheet.stageUid);
+      sheetStageUids(sheet).forEach((id) => usedStages.add(id));
       (sheet.columns || []).forEach((col) => {
         if (col.target?.type === "ATTRIBUTE") mappedAttr.add(col.target.uid);
-        if (col.target?.type === "DATA_ELEMENT" && sheet.stageUid) {
-          mappedDeByStage[sheet.stageUid] = mappedDeByStage[sheet.stageUid] || new Set();
-          mappedDeByStage[sheet.stageUid].add(col.target.uid);
+        if (col.target?.type === "DATA_ELEMENT") {
+          const stageUid = col.target.stageUid || sheetStageUids(sheet)[0];
+          if (!stageUid) return;
+          mappedDeByStage[stageUid] = mappedDeByStage[stageUid] || new Set();
+          mappedDeByStage[stageUid].add(col.target.uid);
         }
       });
     });
@@ -419,9 +740,11 @@ export const mandatoryMappingWarnings = (template, programMeta, t) => {
     .filter((a) => a.mandatory && !isCoveredWithoutMapping(a, template))
     .forEach((a) => {
       if (!mappedAttr.has(a.id)) {
-        warnings.push(
-          `${translate(t, "Mandatory attribute")} '${translate(t,attrDisplayName(a))}' ${translate(t, "is not mapped")}`
-        );
+        attributes.push({
+          id: a.id,
+          name: attrDisplayName(a),
+          kind: "attribute",
+        });
       }
     });
 
@@ -431,21 +754,36 @@ export const mandatoryMappingWarnings = (template, programMeta, t) => {
       .filter((d) => d.compulsory)
       .forEach((d) => {
         if (!mappedDeByStage[stageUid]?.has(d.id)) {
-          warnings.push(
-            `${translate(t, "Compulsory data element")} '${d.formName || d.name}' ${translate(t, "on stage")} '${stage.name}' ${translate(t, "is not mapped")}`
-          );
+          dataElements.push({
+            id: d.id,
+            stageUid,
+            stageName: stage?.name || stageUid,
+            name: d.formName || d.name || d.id,
+            kind: "dataElement",
+          });
         }
       });
   });
 
-  return warnings;
+  return { attributes, dataElements };
+};
+
+export const mandatoryMappingWarnings = (template, programMeta) => {
+  const { attributes, dataElements } = unmappedMandatoryFields(template, programMeta);
+  return [
+    ...attributes.map((a) => `Mandatory attribute '${a.name}' is not mapped`),
+    ...dataElements.map(
+      (d) =>
+        `Compulsory data element '${d.name}' on stage '${d.stageName}' is not mapped`
+    ),
+  ];
 };
 
 /** Unmapped attributes that are auto-filled (for badges / info lists). */
 export const unmappedCoveredAttributes = (template, programMeta) => {
   const mappedAttr = new Set();
   (template.sheets || [])
-    .filter((s) => s.role !== "IGNORE")
+    .filter(isSheetUsed)
     .forEach((sheet) => {
       (sheet.columns || []).forEach((col) => {
         if (col.target?.type === "ATTRIBUTE") mappedAttr.add(col.target.uid);
@@ -459,23 +797,31 @@ export const unmappedCoveredAttributes = (template, programMeta) => {
 export const columnsNeedingValues = (template, programMeta, inspect) => {
   const rows = [];
   (template.sheets || [])
-    .filter((s) => s.role !== "IGNORE")
+    .filter(isSheetUsed)
     .forEach((sheet) => {
       const inspectSheet = findInspectSheet(inspect, sheet.sheet);
+      const fallbackStage = sheetStageUids(sheet)[0];
       (sheet.columns || []).forEach((col) => {
-        if (!needsValueMapping(col.target, programMeta, sheet.stageUid)) return;
+        const stageUid = col.target?.stageUid || fallbackStage;
+        if (!needsValueMapping(col.target, programMeta, stageUid)) return;
         const inspectCol = (inspectSheet?.columns || []).find(
           (c) =>
-            String(c.header || "").toLowerCase().replace(/[*]/g, "").trim() ===
-            String(col.header || "").toLowerCase().replace(/[*]/g, "").trim()
+            String(c.header || "")
+              .toLowerCase()
+              .replace(/[*]/g, "")
+              .trim() ===
+            String(col.header || "")
+              .toLowerCase()
+              .replace(/[*]/g, "")
+              .trim()
         );
         rows.push({
           sheet: sheet.sheet,
-          stageUid: sheet.stageUid,
+          stageUid,
           column: col,
           distinctValues: inspectCol?.distinctValues || [],
           moreValues: Boolean(inspectCol?.moreValues),
-          meta: getTargetMeta(col.target, programMeta, sheet.stageUid),
+          meta: getTargetMeta(col.target, programMeta, stageUid),
         });
       });
     });
@@ -491,6 +837,17 @@ export const templateForSave = (template) => {
   delete body.updatedBy;
   if (!body.randomValues || !Object.keys(body.randomValues).length) {
     delete body.randomValues;
+  }
+  body.sheets = (body.sheets || []).map((sheet) => {
+    const next = { ...sheet };
+    delete next.role;
+    delete next.stageUid;
+    next.registration = Boolean(next.registration);
+    next.stages = Array.isArray(next.stages) ? next.stages.filter(Boolean) : [];
+    return next;
+  });
+  if (body.orgUnitSource !== "SELECTED" && body.defaults) {
+    delete body.defaults.orgUnit;
   }
   return body;
 };
