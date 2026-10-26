@@ -4,10 +4,15 @@ import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   clearRemovedStageColumnMappings,
+  focusFirstValidationIssue,
+  isSheetActive,
   isSheetUsed,
   sheetStageUids,
   validateSheetsStep,
 } from "../../importMappingUtils";
+import { selectMenuProps } from "../../selectMenuProps";
+
+const REG_OPTION_VALUE = "__registration__";
 
 const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, busy }) => {
   const { t } = useCaseInsensitiveTranslation();
@@ -23,6 +28,11 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     [programMeta, t]
   );
 
+  const programRoleOptions = useMemo(
+    () => [{ value: REG_OPTION_VALUE, label: t("Registration") }, ...stageOptions],
+    [stageOptions, t]
+  );
+
   const sheetRows = useMemo(() => {
     return (template.sheets || []).map((sheet) => {
       const info = (inspect?.sheets || []).find(
@@ -32,8 +42,9 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     });
   }, [template, inspect]);
 
-  const usedRows = sheetRows.filter((r) => isSheetUsed(r.sheet));
-  const ignoredRows = sheetRows.filter((r) => !isSheetUsed(r.sheet));
+  const usedRows = sheetRows.filter((r) => isSheetActive(r.sheet));
+  const configuredRows = sheetRows.filter((r) => isSheetUsed(r.sheet));
+  const ignoredRows = sheetRows.filter((r) => !isSheetActive(r.sheet));
   const liveErrors = useMemo(() => validateSheetsStep(template), [template]);
   const ready = liveErrors.length === 0;
 
@@ -48,22 +59,38 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
           patch.stages
         );
       }
+      const hasRoles =
+        Boolean(next.registration) ||
+        (Array.isArray(next.stages) && next.stages.filter(Boolean).length > 0);
+      if (patch.include === true) {
+        next.include = true;
+      } else if (hasRoles) {
+        next.include = true;
+      } else if (patch.include === false || patch.registration === false || patch.stages) {
+        next.include = false;
+      }
       return next;
     });
     onChange({ ...template, sheets });
   };
 
   const continueNext = () => {
-    if (!liveErrors.length) onNext();
+    if (!liveErrors.length) {
+      onNext();
+      return;
+    }
+    focusFirstValidationIssue();
   };
 
   const importSummary = () => {
     const sheetLabel =
-      usedRows.length === 1 ? t("sheet will be imported") : t("sheets will be imported");
+      configuredRows.length === 1
+        ? t("sheet will be imported")
+        : t("sheets will be imported");
     if (ignoredRows.length) {
-      return `${usedRows.length} ${sheetLabel}; ${ignoredRows.length} ${t("ignored")}.`;
+      return `${configuredRows.length} ${sheetLabel}; ${ignoredRows.length} ${t("ignored")}.`;
     }
-    return `${usedRows.length} ${sheetLabel}.`;
+    return `${configuredRows.length} ${sheetLabel}.`;
   };
 
   const renderSheetRow = (row, compactIgnored = false) => {
@@ -73,6 +100,12 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     const stageNames = stages
       .map((id) => (programMeta?.stages || []).find((s) => s.id === id)?.name || id)
       .filter(Boolean);
+    const selectedRoles = [
+      ...(sheet.registration
+        ? [{ value: REG_OPTION_VALUE, label: t("Registration") }]
+        : []),
+      ...stageOptions.filter((o) => stages.includes(o.value)),
+    ];
 
     if (compactIgnored) {
       return (
@@ -90,7 +123,11 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             variant="outline-secondary"
             disabled={busy}
             onClick={() =>
-              updateSheet(sheet.sheet, { registration: true, stages: sheet.stages || [] })
+              updateSheet(sheet.sheet, {
+                include: true,
+                registration: false,
+                stages: [],
+              })
             }
           >
             {t("Use sheet")}
@@ -120,20 +157,6 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
         </div>
 
         <div className="im-sheet-controls im-sheet-controls--multi">
-          <div className="im-sheet-control im-sheet-control--check">
-            <label htmlFor={`reg-${sheet.sheet}`}>{t("Registration")}</label>
-            <Form.Check
-              type="checkbox"
-              id={`reg-${sheet.sheet}`}
-              disabled={busy}
-              label={t("Each row is a patient")}
-              checked={Boolean(sheet.registration)}
-              onChange={(e) =>
-                updateSheet(sheet.sheet, { registration: e.target.checked })
-              }
-            />
-          </div>
-
           <div className="im-sheet-control im-sheet-control--wide">
             <label>{t("Program stages")}</label>
             <Select
@@ -141,19 +164,33 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
               isDisabled={busy}
               isSearchable
               classNamePrefix="im-select"
-              menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-              menuPosition="fixed"
-              options={stageOptions}
-              value={stageOptions.filter((o) => stages.includes(o.value))}
+              options={programRoleOptions}
+              value={selectedRoles}
               onChange={(selected) => {
-                const nextStages = (selected || []).map((o) => o.value);
-                updateSheet(sheet.sheet, { stages: nextStages }, stages);
+                const registration = (selected || []).some(
+                  (o) => o.value === REG_OPTION_VALUE
+                );
+                const nextStages = (selected || [])
+                  .filter((o) => o.value !== REG_OPTION_VALUE)
+                  .map((o) => o.value);
+                updateSheet(
+                  sheet.sheet,
+                  {
+                    registration,
+                    stages: nextStages,
+                    include: registration || nextStages.length > 0,
+                  },
+                  stages
+                );
               }}
-              placeholder={t("Select one or more stages…")}
-              styles={{
-                menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-              }}
+              placeholder={t("Select Registration and/or stages…")}
+              {...selectMenuProps}
             />
+            <Form.Text muted className="d-block mt-1">
+              {t(
+                "Registration can be selected on multiple sheets so patient fields can come from more than one sheet."
+              )}
+            </Form.Text>
           </div>
 
           {showAdvanced && (
@@ -179,6 +216,8 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     );
   };
 
+  const displayUsed = usedRows.length ? usedRows : ignoredRows;
+
   return (
     <div className="im-step">
       <h5 className="mb-1">{t("Sheets")}</h5>
@@ -193,7 +232,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
           <strong>{t("All set.")}</strong> {importSummary()}
         </Alert>
       ) : (
-        <Alert variant="warning" className="im-map-banner">
+        <Alert variant="warning" className="im-map-banner" data-im-invalid>
           <strong>{t("Still needed")}:</strong>
           <ul className="mb-0 mt-2">
             {liveErrors.map((e, i) => (
@@ -214,9 +253,9 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             {showAdvanced ? t("Hide header row options") : t("Show header row options")}
           </button>
         </div>
-        {(usedRows.length ? usedRows : ignoredRows).map((row) =>
-          renderSheetRow(row, false)
-        )}
+        <div className="im-two-col">
+          {displayUsed.map((row) => renderSheetRow(row, false))}
+        </div>
       </section>
 
       {usedRows.length > 0 && ignoredRows.length > 0 && (

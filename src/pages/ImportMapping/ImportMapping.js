@@ -431,7 +431,6 @@ const ImportMapping = () => {
             {
               templateKey: state.templateKey,
               fileId: state.fileId,
-              pushDataset: state.pushDataset || undefined,
             },
             state.template,
             state.selectedOrgUnit
@@ -440,7 +439,6 @@ const ImportMapping = () => {
             {
               template: templateForSave(state.template),
               fileId: state.fileId,
-              pushDataset: state.pushDataset || undefined,
             },
             state.template,
             state.selectedOrgUnit
@@ -509,7 +507,12 @@ const ImportMapping = () => {
         {state.step !== STEP.LIST && (
           <div className="im-wizard">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <Button variant="link" className="px-0" disabled={busy} onClick={backToList}>
+              <Button
+                variant="link"
+                className="px-0 im-back-templates"
+                disabled={busy}
+                onClick={backToList}
+              >
                 ← {t("Templates")}
               </Button>
               {state.fileName && (
@@ -537,12 +540,16 @@ const ImportMapping = () => {
                 programId={userProgramId}
                 programName={programName}
                 fileName={state.fileName}
+                fileId={state.fileId}
                 matchingTemplates={state.matchingTemplates}
                 alignWarnings={state.alignWarnings}
                 busy={busy}
                 apiError={apiError}
                 onClearError={() => setApiError(null)}
                 onSubmitFile={handleInspect}
+                onContinueExisting={() => {
+                  if (state.fileId) goTo(STEP.SHEETS);
+                }}
                 onUseTemplate={useMatchingTemplate}
                 onMapManually={mapManually}
                 editingTemplateName={
@@ -594,6 +601,7 @@ const ImportMapping = () => {
                 template={state.template}
                 programMeta={state.programMeta}
                 isEditing={state.mode === "edit" && Boolean(state.templateKey)}
+                templateKey={state.templateKey}
                 busy={busy}
                 apiError={apiError}
                 onClearError={() => setApiError(null)}
@@ -625,8 +633,6 @@ const ImportMapping = () => {
                 onBackToMapping={() => goTo(STEP.COLUMNS)}
                 onValidate={validateFromStep}
                 onImport={doImport}
-                pushDataset={state.pushDataset}
-                onPushDataset={(pushDataset) => setPartial({ pushDataset })}
                 selectedOrgUnit={state.selectedOrgUnit}
                 onSelectedOrgUnit={setSelectedOrgUnit}
                 orgUnitNeedsRevalidate={state.orgUnitNeedsRevalidate}

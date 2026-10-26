@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Button, Table } from "react-bootstrap";
 import swal from "sweetalert";
 import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
@@ -14,6 +14,8 @@ const formatWhen = (value) => {
   }
 };
 
+const PAGE_SIZES = [10, 50, 100];
+
 const TemplatesList = ({
   programId,
   programName,
@@ -26,6 +28,8 @@ const TemplatesList = ({
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
 
   const load = () => {
     if (!programId) {
@@ -35,7 +39,10 @@ const TemplatesList = ({
     setLoading(true);
     setApiError(null);
     listTemplates(programId)
-      .then((rows) => setTemplates(rows))
+      .then((rows) => {
+        setTemplates(rows);
+        setPageIndex(0);
+      })
       .catch((err) => setApiError(parseApiError(err)))
       .finally(() => setLoading(false));
   };
@@ -44,6 +51,16 @@ const TemplatesList = ({
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [programId]);
+
+  const pageCount = Math.max(1, Math.ceil(templates.length / pageSize) || 1);
+  const pageRows = useMemo(() => {
+    const start = pageIndex * pageSize;
+    return templates.slice(start, start + pageSize);
+  }, [templates, pageIndex, pageSize]);
+
+  useEffect(() => {
+    if (pageIndex > pageCount - 1) setPageIndex(Math.max(0, pageCount - 1));
+  }, [pageIndex, pageCount]);
 
   const handleDelete = (row) => {
     swal({
@@ -96,7 +113,7 @@ const TemplatesList = ({
         onClose={() => setApiError(null)}
       />
 
-      <div className="table-responsive">
+      <div className="im-table-scroll">
         <Table hover className="im-table mb-0">
           <thead>
             <tr>
@@ -131,7 +148,7 @@ const TemplatesList = ({
               </tr>
             )}
             {!loading &&
-              templates.map((row) => (
+              pageRows.map((row) => (
                 <tr key={row.key}>
                   <td>
                     <div className="fw-semibold">{row.name}</div>
@@ -174,6 +191,47 @@ const TemplatesList = ({
           </tbody>
         </Table>
       </div>
+
+      {!loading && templates.length > 0 && (
+        <div className="im-pagination">
+          <Button
+            size="sm"
+            variant="outline-secondary"
+            disabled={pageIndex <= 0}
+            onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
+          >
+            {t("Previous")}
+          </Button>
+          <span>
+            {t("Page")} {pageIndex + 1} {t("of")} {pageCount} ({templates.length}{" "}
+            {t("templates")})
+          </span>
+          <Button
+            size="sm"
+            variant="outline-secondary"
+            disabled={pageIndex >= pageCount - 1}
+            onClick={() => setPageIndex((p) => Math.min(pageCount - 1, p + 1))}
+          >
+            {t("Next")}
+          </Button>
+          <select
+            className="form-select form-select-sm"
+            style={{ width: "auto" }}
+            value={pageSize}
+            onChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setPageIndex(0);
+            }}
+            aria-label={t("Rows per page")}
+          >
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {t("Show")} {size}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 };

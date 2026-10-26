@@ -46,10 +46,14 @@ instance.interceptors.response.use(
     // Any status codes that falls outside the range of 2xx cause this function to trigger
     // Do something with response error
     let { response } = error;
-    if (!response.data.error) {
+    if (!response?.data?.error) {
       return Promise.resolve(response);
     } else {
-      showAlert();
+      const url = String(error?.config?.url || "");
+      // Import Mapping surfaces errors in-page; skip the global swal.
+      if (!/importmapping/i.test(url)) {
+        showAlert();
+      }
       return Promise.reject(error);
     }
   }
