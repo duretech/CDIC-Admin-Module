@@ -6,21 +6,16 @@ import {
   attrDisplayName,
   clearOrgUnitColumnMappings,
   findOrgUnitMappings,
+  focusFirstValidationIssue,
   generatedAttributes,
-  isGeneratedAttribute,
-  sheetsMissingPatientIdLink,
   validatePatientIdForSettings,
 } from "../../importMappingUtils";
+import { listTemplates } from "../../importMappingApi";
+import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
 import OrgUnitPicker from "../OrgUnitPicker";
 
-const SELECT_MENU_PORTAL = {
-  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-};
-
 const IDENTITY_HELP = {
-  CLIENT_UID:
-    "The Patient ID column contains DHIS2 uids from the source system. Patients and events keep these ids, so re-uploading updates instead of duplicating.",
   ATTRIBUTE:
     "Find existing patients by a unique attribute. The Patient ID column's value is that attribute's value.",
   ROW_KEY:
@@ -31,6 +26,7 @@ const StepSettings = ({
   template,
   programMeta,
   isEditing,
+  templateKey,
   busy,
   apiError,
   onClearError,
@@ -44,6 +40,7 @@ const StepSettings = ({
   const [dateFormatsText, setDateFormatsText] = useState(
     (template.defaults?.dateFormats || []).join("\n")
   );
+  const [columnHint, setColumnHint] = useState(false);
 
   const uniqueAttrs = [...(programMeta?.attributes || [])].sort((a, b) => {
     if (a.unique === b.unique) {
@@ -53,26 +50,13 @@ const StepSettings = ({
   });
 
   const generatedAttrs = useMemo(() => generatedAttributes(programMeta), [programMeta]);
-  const randomableAttrs = useMemo(
-    () => (programMeta?.attributes || []).filter((a) => a && !isGeneratedAttribute(a)),
-    [programMeta]
-  );
-  const randomEntries = useMemo(() => {
-    const map = template.randomValues || {};
-    return Object.keys(map).map((uid) => ({ uid, prefix: map[uid] ?? "" }));
-  }, [template.randomValues]);
 
   const autoGenerate = template.defaults?.autoGenerate !== false;
   const orgUnitSource =
     template.orgUnitSource === "SELECTED" ? "SELECTED" : "COLUMN";
-  const [columnHint, setColumnHint] = useState(false);
-  const clientUidMissingLink = useMemo(
-    () =>
-      template.patientIdentity?.type === "CLIENT_UID"
-        ? sheetsMissingPatientIdLink(template)
-        : [],
-    [template]
-  );
+
+  const identityType =
+    template.patientIdentity?.type === "ATTRIBUTE" ? "ATTRIBUTE" : "ROW_KEY";
 
   const setOrgUnitSource = (source) => {
     if (source === orgUnitSource) return;
@@ -80,11 +64,9 @@ const StepSettings = ({
       const mapped = findOrgUnitMappings(template);
       if (mapped.length) {
         const ok = window.confirm(
-          `${t("One or more columns are mapped to Org unit")} (${mapped
-            .map((m) => `'${m.header}'`)
-            .join(", ")}). ${t(
-            "Set them to Ignore and select the org unit when uploading?"
-          )}`
+          t(
+            "Org Unit is already mapped. Do you want to ignore these columns and select an Org Unit during upload?"
+          )
         );
         if (!ok) return;
       }
@@ -95,6 +77,7 @@ const StepSettings = ({
         defaults: { ...(cleared.defaults || {}) },
       });
       setColumnHint(false);
+      setLocalError("");
       return;
     }
     const defaults = { ...(template.defaults || {}) };
@@ -105,6 +88,7 @@ const StepSettings = ({
       defaults,
     });
     setColumnHint(true);
+    setLocalError("");
   };
 
   const applyDateFormats = (text) => {
@@ -126,40 +110,48 @@ const StepSettings = ({
     });
   };
 
-  const setRandomEntries = (entries) => {
-    const randomValues = {};
-    entries.forEach((row) => {
-      if (row.uid) randomValues[row.uid] = row.prefix ?? "";
-    });
-    onChange({ ...template, randomValues });
-  };
-
-  const save = () => {
-    if (!String(template.name || "").trim()) {
+  const save = async () => {
+    const name = String(template.name || "").trim();
+    if (!name) {
       setLocalError(t("Template name is required"));
+      focusFirstValidationIssue();
       return;
     }
-    if (
-      template.patientIdentity?.type === "ATTRIBUTE" &&
-      !template.patientIdentity?.attribute
-    ) {
+    if (identityType === "ATTRIBUTE" && !template.patientIdentity?.attribute) {
       setLocalError(t("Choose the unique attribute for patient identity"));
+      focusFirstValidationIssue();
       return;
     }
     const patientIdErrors = validatePatientIdForSettings(template);
     if (patientIdErrors.length) {
       setLocalError(t(patientIdErrors[0]));
+      focusFirstValidationIssue();
       return;
     }
-    const badRandom = randomEntries.find(
-      (row) => row.uid && isGeneratedAttribute(
-        (programMeta?.attributes || []).find((a) => a.id === row.uid)
-      )
-    );
-    if (badRandom) {
-      setLocalError(t("Random values cannot use auto-generated attributes"));
+    if (orgUnitSource === "COLUMN" && findOrgUnitMappings(template).length === 0) {
+      setLocalError(t("Map a column to Org unit in the Columns step."));
+      setColumnHint(true);
+      focusFirstValidationIssue();
       return;
     }
+
+    try {
+      const programUid = template.programUid || programMeta?.id;
+      const existing = await listTemplates(programUid);
+      const duplicate = (existing || []).find(
+        (row) =>
+          String(row.name || "").trim().toLowerCase() === name.toLowerCase() &&
+          (!isEditing || row.key !== templateKey)
+      );
+      if (duplicate) {
+        setLocalError(t("A template with this name already exists. Choose a different name."));
+        focusFirstValidationIssue();
+        return;
+      }
+    } catch (e) {
+      // If listing fails, still allow save; server may enforce uniqueness.
+    }
+
     setLocalError("");
     onSave();
   };
@@ -170,7 +162,11 @@ const StepSettings = ({
 
       {(localError || apiError) && (
         <>
-          {localError && <Alert variant="danger">{t(localError)}</Alert>}
+          {localError && (
+            <Alert variant="danger" data-im-invalid>
+              {t(localError)}
+            </Alert>
+          )}
           <ApiErrorAlert
             error={apiError?.error}
             details={apiError?.details}
@@ -184,6 +180,7 @@ const StepSettings = ({
         <Form.Control
           disabled={busy}
           value={template.name || ""}
+          className={localError && !String(template.name || "").trim() ? "is-invalid" : ""}
           onChange={(e) => onChange({ ...template, name: e.target.value })}
         />
       </Form.Group>
@@ -204,24 +201,10 @@ const StepSettings = ({
         <Form.Check
           type="radio"
           name="patientIdentity"
-          id="identity-client-uid"
-          disabled={busy}
-          label={t("Client UID")}
-          checked={template.patientIdentity?.type === "CLIENT_UID"}
-          onChange={() =>
-            onChange({
-              ...template,
-              patientIdentity: { type: "CLIENT_UID" },
-            })
-          }
-        />
-        <Form.Check
-          type="radio"
-          name="patientIdentity"
           id="identity-attribute"
           disabled={busy}
           label={t("Unique attribute")}
-          checked={template.patientIdentity?.type === "ATTRIBUTE"}
+          checked={identityType === "ATTRIBUTE"}
           onChange={() =>
             onChange({
               ...template,
@@ -238,10 +221,7 @@ const StepSettings = ({
           id="identity-row-key"
           disabled={busy}
           label={t("Row key (file only)")}
-          checked={
-            !template.patientIdentity?.type ||
-            template.patientIdentity?.type === "ROW_KEY"
-          }
+          checked={identityType === "ROW_KEY"}
           onChange={() =>
             onChange({
               ...template,
@@ -250,32 +230,20 @@ const StepSettings = ({
           }
         />
         <Form.Text muted className="d-block mt-1">
-          {t(IDENTITY_HELP[template.patientIdentity?.type || "ROW_KEY"])}
+          {t(IDENTITY_HELP[identityType])}
         </Form.Text>
-        {template.patientIdentity?.type === "CLIENT_UID" &&
-          clientUidMissingLink.length > 0 && (
-            <Alert variant="danger" className="mt-2 mb-0">
-              {t("Client uid needs a Patient ID column holding the DHIS2 uid")}
-              {clientUidMissingLink.length === 1
-                ? ` (${t("missing on")} '${clientUidMissingLink[0].sheet}')`
-                : ` (${t("missing on")} ${clientUidMissingLink.length} ${t("sheets")})`}
-              . {t("Map it in the Columns step before saving.")}
-            </Alert>
-          )}
-        {template.patientIdentity?.type === "ROW_KEY" && (
+        {identityType === "ROW_KEY" && (
           <Alert variant="warning" className="mt-2 mb-0">
             {t("Re-uploading the same file will create duplicate patients.")}
           </Alert>
         )}
-        {template.patientIdentity?.type === "ATTRIBUTE" && (
+        {identityType === "ATTRIBUTE" && (
           <Select
             className="mt-2 im-settings-select"
             classNamePrefix="im-select"
             isDisabled={busy}
             isSearchable
             isClearable
-            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-            menuPosition="fixed"
             placeholder={t("Select attribute…")}
             options={uniqueAttrs.map((a) => ({
               value: a.id,
@@ -298,7 +266,7 @@ const StepSettings = ({
                 },
               })
             }
-            styles={SELECT_MENU_PORTAL}
+            {...selectMenuProps}
           />
         )}
       </Form.Group>
@@ -343,42 +311,19 @@ const StepSettings = ({
             </Form.Text>
           </div>
         )}
-        {orgUnitSource === "COLUMN" && columnHint && (
-          <Alert variant="info" className="mt-2 mb-0">
+        {orgUnitSource === "COLUMN" && (
+          <Alert variant={columnHint ? "info" : "secondary"} className="mt-2 mb-0">
             {t("Map a column to Org unit in the Columns step.")}
+            {findOrgUnitMappings(template).length > 0 && (
+              <div className="mt-1 small">
+                {t("Currently mapped")}:{" "}
+                {findOrgUnitMappings(template)
+                  .map((m) => `'${m.header}' (${m.sheet})`)
+                  .join(", ")}
+              </div>
+            )}
           </Alert>
         )}
-      </Form.Group>
-
-      <Form.Group className="mb-3">
-        <Form.Label>{t("Default event status")}</Form.Label>
-        <Select
-          className="im-settings-select"
-          classNamePrefix="im-select"
-          isDisabled={busy}
-          isSearchable={false}
-          menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-          menuPosition="fixed"
-          options={[
-            { value: "COMPLETED", label: "COMPLETED" },
-            { value: "ACTIVE", label: "ACTIVE" },
-          ]}
-          value={{
-            value: template.defaults?.eventStatus || "COMPLETED",
-            label: template.defaults?.eventStatus || "COMPLETED",
-          }}
-          onChange={(opt) =>
-            onChange({
-              ...template,
-              defaults: {
-                ...(template.defaults || {}),
-                eventStatus: opt?.value || "COMPLETED",
-              },
-            })
-          }
-          styles={SELECT_MENU_PORTAL}
-        />
-        <Form.Text muted>{t("Used when no Event status column is mapped.")}</Form.Text>
       </Form.Group>
 
       <Form.Group className="mb-3">
@@ -423,78 +368,6 @@ const StepSettings = ({
         )}
       </Form.Group>
 
-      <Form.Group className="mb-3">
-        <Form.Label>{t("Random values (optional)")}</Form.Label>
-        <Form.Text muted className="d-block mb-2">
-          {t("New patients without a value get")} <code>prefix + 8 random characters</code>.{" "}
-          {t("For CDIC use the QR code attribute with prefix")} <code>dureProg_</code>.
-        </Form.Text>
-        {randomEntries.map((row, index) => (
-          <div className="im-random-row" key={`rand-${index}`}>
-            <Select
-              className="im-settings-select"
-              classNamePrefix="im-select"
-              isDisabled={busy}
-              isSearchable
-              isClearable
-              menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-              menuPosition="fixed"
-              placeholder={t("Select attribute…")}
-              options={randomableAttrs.map((a) => ({
-                value: a.id,
-                label: attrDisplayName(a),
-              }))}
-              value={
-                randomableAttrs
-                  .map((a) => ({ value: a.id, label: attrDisplayName(a) }))
-                  .find((o) => o.value === row.uid) || null
-              }
-              onChange={(opt) => {
-                const next = [...randomEntries];
-                next[index] = { ...next[index], uid: opt?.value || "" };
-                setRandomEntries(next);
-              }}
-              styles={SELECT_MENU_PORTAL}
-            />
-            <Form.Control
-              size="sm"
-              disabled={busy}
-              placeholder={t("Prefix")}
-              value={row.prefix}
-              onChange={(e) => {
-                const next = [...randomEntries];
-                next[index] = { ...next[index], prefix: e.target.value };
-                setRandomEntries(next);
-              }}
-            />
-            <Button
-              size="sm"
-              variant="outline-danger"
-              disabled={busy}
-              onClick={() => setRandomEntries(randomEntries.filter((_, i) => i !== index))}
-            >
-              {t("Remove")}
-            </Button>
-          </div>
-        ))}
-        <Button
-          size="sm"
-          variant="outline-secondary"
-          disabled={busy || randomableAttrs.length === 0}
-          onClick={() =>
-            setRandomEntries([
-              ...randomEntries,
-              {
-                uid: "",
-                prefix: "dureProg_",
-              },
-            ])
-          }
-        >
-          {t("Add random value")}
-        </Button>
-      </Form.Group>
-
       <div className="im-step__actions">
         <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
           {t("Back")}
@@ -502,11 +375,7 @@ const StepSettings = ({
         <Button variant="outline-primary" disabled={busy} onClick={onValidateWithoutSaving}>
           {t("Validate without saving")}
         </Button>
-        <Button
-          className="nextbtn"
-          disabled={busy || clientUidMissingLink.length > 0}
-          onClick={save}
-        >
+        <Button className="nextbtn" disabled={busy} onClick={save}>
           {isEditing ? t("Update template") : t("Save template")}
         </Button>
       </div>

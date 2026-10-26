@@ -1,19 +1,22 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
 import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
+import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
 
 const StepUpload = ({
   programId,
   programName,
   fileName,
+  fileId,
   matchingTemplates,
   alignWarnings,
   busy,
   apiError,
   onClearError,
   onSubmitFile,
+  onContinueExisting,
   onUseTemplate,
   onMapManually,
   editingTemplateName,
@@ -23,6 +26,10 @@ const StepUpload = ({
   const [selectedFile, setSelectedFile] = useState(null);
   const [localName, setLocalName] = useState(fileName || "");
   const [pickedMatch, setPickedMatch] = useState("");
+
+  useEffect(() => {
+    if (fileName) setLocalName(fileName);
+  }, [fileName]);
 
   const onFile = (e) => {
     const file = e.target.files?.[0];
@@ -35,6 +42,13 @@ const StepUpload = ({
     setSelectedFile(null);
     setLocalName("");
     if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const canContinue = Boolean(programId && (selectedFile || (fileId && localName)));
+
+  const handleContinue = () => {
+    if (selectedFile) onSubmitFile(selectedFile);
+    else if (fileId && onContinueExisting) onContinueExisting();
   };
 
   return (
@@ -63,14 +77,14 @@ const StepUpload = ({
             disabled={busy}
             onChange={onFile}
           />
-          {localName && (
-            <Button variant="outline-secondary" size="sm" disabled={busy} onClick={clearFile}>
+          {(localName || selectedFile) && (
+            <Button variant="outline-secondary" disabled={busy} onClick={clearFile}>
               {t("Clear")}
             </Button>
           )}
         </div>
         {localName && (
-          <small className="text-muted">
+          <small className="text-muted d-block mt-1">
             {t("Selected")}: {localName}
           </small>
         )}
@@ -107,21 +121,17 @@ const StepUpload = ({
                 classNamePrefix="im-select"
                 isDisabled={busy}
                 isSearchable
-                menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-                menuPosition="fixed"
-                options={matchingTemplates.map((t) => ({
-                  value: t.key,
-                  label: t.name,
+                options={matchingTemplates.map((tpl) => ({
+                  value: tpl.key,
+                  label: tpl.name,
                 }))}
                 value={
                   matchingTemplates
-                    .map((t) => ({ value: t.key, label: t.name }))
+                    .map((tpl) => ({ value: tpl.key, label: tpl.name }))
                     .find((o) => o.value === (pickedMatch || matchingTemplates[0].key)) || null
                 }
                 onChange={(opt) => setPickedMatch(opt?.value || "")}
-                styles={{
-                  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-                }}
+                {...selectMenuProps}
               />
             </Form.Group>
           )}
@@ -145,8 +155,8 @@ const StepUpload = ({
       <div className="im-step__actions">
         <Button
           className="nextbtn"
-          disabled={busy || !programId || !selectedFile}
-          onClick={() => onSubmitFile(selectedFile)}
+          disabled={busy || !canContinue}
+          onClick={handleContinue}
         >
           {t("Continue")}
         </Button>

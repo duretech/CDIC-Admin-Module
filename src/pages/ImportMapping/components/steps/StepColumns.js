@@ -8,6 +8,7 @@ import {
   decodeTargetValue,
   encodeTargetValue,
   findInspectSheet,
+  focusFirstValidationIssue,
   getTargetMeta,
   isDateTarget,
   isPatientIdLinkRequired,
@@ -21,6 +22,7 @@ import {
   validateColumnsStep,
   valueTypeHint,
 } from "../../importMappingUtils";
+import { selectMenuProps } from "../../selectMenuProps";
 
 const confidenceLabel = (confidence, t) => {
   if (confidence === "UID") return t("Matched by id");
@@ -45,10 +47,6 @@ const columnOptionValue = (sheetName, header) =>
 const parseColumnOptionValue = (value) => {
   const [sheetName, header] = String(value || "").split("\u0001");
   return { sheetName, header };
-};
-
-const SELECT_MENU_PORTAL = {
-  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
 };
 
 const findSelectOption = (options, value) => {
@@ -86,6 +84,7 @@ const StepColumns = ({
   );
   const [showMapped, setShowMapped] = useState(false);
   const [showIgnored, setShowIgnored] = useState(false);
+  const [showOtherUnmapped, setShowOtherUnmapped] = useState(false);
   const [showOtherWarnings, setShowOtherWarnings] = useState(true);
 
   const flatColumns = useMemo(() => {
@@ -207,8 +206,36 @@ const StepColumns = ({
   };
 
   const continueNext = () => {
-    if (!liveCheck.errors.length) onNext();
+    if (!liveCheck.errors.length) {
+      onNext();
+      return;
+    }
+    focusFirstValidationIssue();
   };
+
+  const groupRowsBySheet = (rows) => {
+    const groups = [];
+    const indexBySheet = new Map();
+    rows.forEach((row) => {
+      const name = row.sheet?.sheet || "";
+      if (!indexBySheet.has(name)) {
+        indexBySheet.set(name, groups.length);
+        groups.push({ sheetName: name, rows: [] });
+      }
+      groups[indexBySheet.get(name)].rows.push(row);
+    });
+    return groups;
+  };
+
+  const renderGroupedBlocks = (rows) =>
+    groupRowsBySheet(rows).map((group) => (
+      <div className="im-sheet-group" key={group.sheetName || "sheet"}>
+        {usedSheets.length > 1 && (
+          <h6 className="im-sheet-group__title">{group.sheetName}</h6>
+        )}
+        <div className="im-two-col">{group.rows.map(renderColumnBlock)}</div>
+      </div>
+    ));
 
   const targetSelectOptions = (stages) => {
     const patientFields = ["PATIENT_ID", "ENROLLMENT_DATE", "INCIDENT_DATE"];
@@ -312,7 +339,9 @@ const StepColumns = ({
         <div className="im-map-block__label">
           <span className="im-map-block__field">{col.header}</span>
           {matched && <span className="im-map-block__match">{matched}</span>}
-          <span className="im-map-block__sheet">{sheet.sheet}</span>
+          {usedSheets.length <= 1 && (
+            <span className="im-map-block__sheet">{sheet.sheet}</span>
+          )}
         </div>
         {samples && (
           <div className="im-map-block__hint">
@@ -326,19 +355,17 @@ const StepColumns = ({
             classNamePrefix="im-select"
             isDisabled={busy}
             isSearchable
-            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-            menuPosition="fixed"
             options={targetOptions}
             value={selectedTarget}
             placeholder={t("Search target…")}
             onChange={(opt) => applyTarget(row, opt?.value || "IGNORE")}
-            styles={SELECT_MENU_PORTAL}
+            {...selectMenuProps}
           />
         </div>
         {hint && <div className="im-map-block__hint mt-2 mb-0">{t(hint)}</div>}
         {duplicate && (
           <div className="text-danger small mt-2">
-            {t("This target is mapped more than once on this sheet.")}
+            {t("This Variables is mapped more than once on this sheet")}
           </div>
         )}
         {isOrg && orgFromColumn && (
@@ -347,8 +374,6 @@ const StepColumns = ({
             classNamePrefix="im-select"
             isDisabled={busy}
             isSearchable={false}
-            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-            menuPosition="fixed"
             options={matchByOptions}
             value={findSelectOption(matchByOptions, col.matchBy || "AUTO")}
             onChange={(opt) =>
@@ -357,7 +382,7 @@ const StepColumns = ({
                 matchBy: opt?.value || "AUTO",
               })
             }
-            styles={SELECT_MENU_PORTAL}
+            {...selectMenuProps}
           />
         )}
         {dateField && (
@@ -397,8 +422,6 @@ const StepColumns = ({
         isDisabled={busy || choices.length === 0}
         isClearable={false}
         isSearchable
-        menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-        menuPosition="fixed"
         options={selectOptions(choices)}
         value={null}
         placeholder={
@@ -408,7 +431,7 @@ const StepColumns = ({
         onChange={(opt) => {
           if (opt?.value) assignMandatoryField(target, opt.value);
         }}
-        styles={SELECT_MENU_PORTAL}
+        {...selectMenuProps}
       />
     </div>
   );
@@ -570,26 +593,35 @@ const StepColumns = ({
       {problemRows.length > 0 && (
         <section className="im-map-section im-map-section--wide">
           <h6 className="im-map-section__title">{t("Needs your attention")}</h6>
-          {problemRows.map(renderColumnBlock)}
+          {renderGroupedBlocks(problemRows)}
         </section>
       )}
 
       {showColumnLists && (!ready || ignoredRows.length > 0) && (
         <div className="im-columns-split">
           <section className="im-map-section im-map-section--wide">
-            <h6 className="im-map-section__title">
-              {t("Other unmapped columns")} ({ignoredRows.length})
-            </h6>
-            <p className="text-muted small">
-              {t("Map")}
-              {linkRequired ? ` ${t("Patient ID (link)")},` : ""}
-              {orgFromColumn ? ` ${t("Org unit")},` : ""}{" "}
-              {t("Event date (optional), or any other fields here.")}
-            </p>
-            {ignoredRows.length === 0 ? (
-              <div className="text-muted small">{t("No unmapped columns left.")}</div>
-            ) : (
-              ignoredRows.map(renderColumnBlock)
+            <button
+              type="button"
+              className="im-map-toggle"
+              onClick={() => setShowOtherUnmapped((v) => !v)}
+            >
+              {showOtherUnmapped ? t("Hide") : t("Show")} {t("Other unmapped columns")} (
+              {ignoredRows.length})
+            </button>
+            {showOtherUnmapped && (
+              <>
+                <p className="text-muted small">
+                  {t("Map")}
+                  {linkRequired ? ` ${t("Patient ID (link)")},` : ""}
+                  {orgFromColumn ? ` ${t("Org unit")},` : ""}{" "}
+                  {t("Event date (optional), or any other fields here.")}
+                </p>
+                {ignoredRows.length === 0 ? (
+                  <div className="text-muted small">{t("No unmapped columns left.")}</div>
+                ) : (
+                  renderGroupedBlocks(ignoredRows)
+                )}
+              </>
             )}
           </section>
 
@@ -602,7 +634,7 @@ const StepColumns = ({
               >
                 {showMapped ? t("Hide") : t("Show")} {t("mapped columns")} ({mappedRows.length})
               </button>
-              {showMapped && mappedRows.map(renderColumnBlock)}
+              {showMapped && renderGroupedBlocks(mappedRows)}
             </section>
           )}
         </div>
@@ -624,7 +656,7 @@ const StepColumns = ({
                   "These Excel columns will not be imported. Expand only if you want to map one of them."
                 )}
               </p>
-              {ignoredRows.map(renderColumnBlock)}
+              {renderGroupedBlocks(ignoredRows)}
             </div>
           )}
         </section>
@@ -639,7 +671,7 @@ const StepColumns = ({
           >
             {showMapped ? t("Hide") : t("Show")} {t("mapped columns")} ({mappedRows.length})
           </button>
-          {showMapped && mappedRows.map(renderColumnBlock)}
+          {showMapped && renderGroupedBlocks(mappedRows)}
         </section>
       )}
 

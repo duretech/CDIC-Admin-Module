@@ -45,9 +45,13 @@ export const isImportMappingAdmin = () => {
   }
 };
 
+/** Sheet has Registration and/or stages assigned (included in import). */
 export const isSheetUsed = (sheet) =>
   Boolean(sheet?.registration) ||
   (Array.isArray(sheet?.stages) && sheet.stages.filter(Boolean).length > 0);
+
+/** Sheet shown in the "to import" list (used, or pending after Use sheet). */
+export const isSheetActive = (sheet) => Boolean(sheet?.include) || isSheetUsed(sheet);
 
 export const sheetStageUids = (sheet) =>
   Array.isArray(sheet?.stages) ? sheet.stages.filter(Boolean) : [];
@@ -136,19 +140,24 @@ export const ensureTemplateDefaults = (template) => {
   const migrated = migrateTemplateFormat(
     template && typeof template === "object" ? template : emptyTemplate()
   );
+  const identity =
+    migrated.patientIdentity && typeof migrated.patientIdentity === "object"
+      ? { ...migrated.patientIdentity }
+      : { type: "ROW_KEY" };
+  if (identity.type === "CLIENT_UID") {
+    identity.type = "ROW_KEY";
+  }
   const next = {
     ...emptyTemplate(migrated.programUid, migrated.headerFingerprint),
     ...migrated,
+    patientIdentity: identity,
     defaults: {
       eventStatus: "COMPLETED",
       dateFormats: [],
       autoGenerate: true,
       ...(migrated.defaults || {}),
     },
-    randomValues:
-      migrated.randomValues && typeof migrated.randomValues === "object"
-        ? migrated.randomValues
-        : {},
+    randomValues: {},
     orgUnitSource:
       migrated.orgUnitSource === "SELECTED" || migrated.orgUnitSource === "COLUMN"
         ? migrated.orgUnitSource
@@ -340,19 +349,34 @@ const YES_NO_ALIASES = {
   non: "false",
 };
 
+const normalizeOptionToken = (value) =>
+  String(value ?? "")
+    .trim()
+    .replace(/^\+/, "")
+    .toLowerCase();
+
 export const suggestValueMapEntry = (fileValue, meta) => {
   const raw = String(fileValue ?? "").trim();
   if (!raw) return undefined;
   const lower = raw.toLowerCase();
+  const normalized = normalizeOptionToken(raw);
   if (meta?.optionSet?.options?.length) {
     const byCode = meta.optionSet.options.find(
       (o) => String(o.code || "").toLowerCase() === lower
     );
     if (byCode) return byCode.code;
+    const byCodeLoose = meta.optionSet.options.find(
+      (o) => normalizeOptionToken(o.code) === normalized
+    );
+    if (byCodeLoose) return byCodeLoose.code;
     const byName = meta.optionSet.options.find(
       (o) => String(o.name || "").toLowerCase() === lower
     );
     if (byName) return byName.code;
+    const byNameLoose = meta.optionSet.options.find(
+      (o) => normalizeOptionToken(o.name) === normalized
+    );
+    if (byNameLoose) return byNameLoose.code;
     return undefined;
   }
   if (meta?.valueType === "BOOLEAN" || meta?.valueType === "TRUE_ONLY") {
@@ -406,7 +430,7 @@ export const alignTemplateToInspect = (template, inspect, t) => {
     const match = findInspectSheet(inspect, sheet.sheet);
     if (!match) {
       warnings.push(
-        `${translate(t, "Sheet")} '${sheet.sheet}' ${translate(t, "is in the template but not in the file")}`
+        `${translate(null, "Sheet")} '${sheet.sheet}' ${translate(null, "is in the template but not in the file")}`
       );
       return;
     }
@@ -425,7 +449,7 @@ export const alignTemplateToInspect = (template, inspect, t) => {
       );
       if (!found) {
         warnings.push(
-          `${translate(t, "Sheet")} '${sheet.sheet}': ${translate(t, "column")} '${col.header}' ${translate(t, "is in the template but not in the file")}`
+          `${translate(null, "Sheet")} '${sheet.sheet}': ${translate(null, "column")} '${col.header}' ${translate(null, "is in the template but not in the file")}`
         );
       }
     });
@@ -796,6 +820,7 @@ export const unmappedCoveredAttributes = (template, programMeta) => {
 
 export const columnsNeedingValues = (template, programMeta, inspect) => {
   const rows = [];
+  const seen = new Set();
   (template.sheets || [])
     .filter(isSheetUsed)
     .forEach((sheet) => {
@@ -804,6 +829,12 @@ export const columnsNeedingValues = (template, programMeta, inspect) => {
       (sheet.columns || []).forEach((col) => {
         const stageUid = col.target?.stageUid || fallbackStage;
         if (!needsValueMapping(col.target, programMeta, stageUid)) return;
+        const dedupeKey = `${normalizeSheetName(sheet.sheet)}\0${String(col.header || "")
+          .toLowerCase()
+          .replace(/[*]/g, "")
+          .trim()}`;
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
         const inspectCol = (inspectSheet?.columns || []).find(
           (c) =>
             String(c.header || "")
@@ -835,13 +866,13 @@ export const templateForSave = (template) => {
   delete body.createdBy;
   delete body.updatedAt;
   delete body.updatedBy;
-  if (!body.randomValues || !Object.keys(body.randomValues).length) {
-    delete body.randomValues;
-  }
+  // UI no longer configures random values; do not persist stale entries.
+  delete body.randomValues;
   body.sheets = (body.sheets || []).map((sheet) => {
     const next = { ...sheet };
     delete next.role;
     delete next.stageUid;
+    delete next.include;
     next.registration = Boolean(next.registration);
     next.stages = Array.isArray(next.stages) ? next.stages.filter(Boolean) : [];
     return next;
@@ -849,7 +880,37 @@ export const templateForSave = (template) => {
   if (body.orgUnitSource !== "SELECTED" && body.defaults) {
     delete body.defaults.orgUnit;
   }
+  if (body.patientIdentity?.type === "CLIENT_UID") {
+    body.patientIdentity = { type: "ROW_KEY" };
+  }
   return body;
+};
+
+/** Scroll/focus the first validation issue on the current wizard step. */
+export const focusFirstValidationIssue = (root) => {
+  if (typeof document === "undefined") return;
+  const scope = root || document.querySelector(".im-step") || document;
+  const el =
+    scope.querySelector?.(".im-map-block--warn") ||
+    scope.querySelector?.(".alert-danger") ||
+    scope.querySelector?.(".im-map-banner.alert-warning") ||
+    scope.querySelector?.(".is-invalid") ||
+    scope.querySelector?.("[data-im-invalid]");
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const focusable =
+    el.matches?.("input,select,textarea,button")
+      ? el
+      : el.querySelector?.(
+          "input, select, textarea, button, [tabindex]:not([tabindex='-1'])"
+        );
+  if (focusable && typeof focusable.focus === "function") {
+    try {
+      focusable.focus({ preventScroll: true });
+    } catch (e) {
+      focusable.focus();
+    }
+  }
 };
 
 /** Dry-run may still emit E1018 for generated attrs; hide when autoGenerate is on. */
@@ -959,4 +1020,31 @@ export const resolveErrorColumn = (column, programMeta) => {
     return `${labels[column]} (${column})`;
   }
   return column;
+};
+
+/** Soften dry-run / import error text for the Validate table. */
+export const simplifyImportErrorMessage = (message, programMeta) => {
+  let text = resolveUidsInText(message, programMeta);
+  if (!text) return "";
+  text = text
+    .replace(/Data is missing for Column\s*/gi, "Missing value for ")
+    .replace(/Data is missing for\s*/gi, "Missing value for ")
+    .replace(/\s+is missing\.?$/i, " is missing")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return text;
+};
+
+/** Fix common API field mix-ups (e.g. sheet name shown as the cell value). */
+export const normalizeImportErrorRow = (err) => {
+  if (!err || typeof err !== "object") return err;
+  const next = { ...err };
+  if (
+    next.value != null &&
+    next.sheet != null &&
+    String(next.value).trim() === String(next.sheet).trim()
+  ) {
+    next.value = "";
+  }
+  return next;
 };

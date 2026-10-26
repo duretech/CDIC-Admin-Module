@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../hooks/useCaseInsensitiveTranslation";
 import { listProgramOrgUnits } from "../importMappingApi";
+import { selectMenuProps } from "../selectMenuProps";
 
 const OrgUnitPicker = ({
   programUid,
@@ -76,16 +77,12 @@ const OrgUnitPicker = ({
         isDisabled={disabled || loading || !programUid}
         isLoading={loading}
         isSearchable
-        menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-        menuPosition="fixed"
         options={options}
         value={selected}
         onChange={(opt) => onChange(opt?.value || "")}
         placeholder={loading ? t("Loading…") : resolvedPlaceholder}
         noOptionsMessage={() => (loadError ? loadError : t("No org units"))}
-        styles={{
-          menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-        }}
+        {...selectMenuProps}
       />
       {loadError && <div className="text-danger small mt-1">{loadError}</div>}
     </div>

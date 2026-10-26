@@ -8,10 +8,12 @@ import {
   filterImportErrors,
   formatGeneratedValuesSummary,
   formatOrgUnitResult,
+  normalizeImportErrorRow,
   orgUnitColumnHeader,
   resolveErrorColumn,
-  resolveUidsInText,
+  simplifyImportErrorMessage,
 } from "../../importMappingUtils";
+import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
 import OrgUnitPicker from "../OrgUnitPicker";
 
@@ -31,8 +33,6 @@ const StepValidate = ({
   onBackToMapping,
   onValidate,
   onImport,
-  pushDataset,
-  onPushDataset,
   selectedOrgUnit,
   onSelectedOrgUnit,
   orgUnitNeedsRevalidate,
@@ -48,7 +48,10 @@ const StepValidate = ({
   const needsValidate = !result || orgUnitNeedsRevalidate;
 
   const visibleErrors = useMemo(
-    () => filterImportErrors(result?.errors || [], programMeta, template),
+    () =>
+      filterImportErrors(result?.errors || [], programMeta, template).map(
+        normalizeImportErrorRow
+      ),
     [result, programMeta, template]
   );
   const ignoredGeneratedCount = useMemo(
@@ -228,8 +231,6 @@ const StepValidate = ({
                 classNamePrefix="im-select"
                 isSearchable
                 isClearable
-                menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-                menuPosition="fixed"
                 placeholder={t("All sheets")}
                 options={sheets.map((s) => ({ value: s, label: s }))}
                 value={
@@ -238,8 +239,9 @@ const StepValidate = ({
                     : null
                 }
                 onChange={(opt) => setSheetFilter(opt?.value || "")}
+                {...selectMenuProps}
                 styles={{
-                  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                  ...selectMenuProps.styles,
                   control: (base) => ({ ...base, minWidth: 200 }),
                 }}
               />
@@ -296,23 +298,15 @@ const StepValidate = ({
                     <td>{err.sheet}</td>
                     <td>{err.row}</td>
                     <td>{resolveErrorColumn(err.column, programMeta)}</td>
-                    <td>{err.value ?? "—"}</td>
-                    <td>{resolveUidsInText(err.message, programMeta)}</td>
+                    <td>
+                      {err.value === "" || err.value == null ? "—" : String(err.value)}
+                    </td>
+                    <td>{simplifyImportErrorMessage(err.message, programMeta)}</td>
                   </tr>
                 ))}
               </tbody>
             </Table>
           </div>
-
-          <Form.Check
-            className="mt-3"
-            type="checkbox"
-            id="push-dataset"
-            disabled={busy}
-            checked={Boolean(pushDataset)}
-            onChange={(e) => onPushDataset(e.target.checked)}
-            label={t("Also update dataset")}
-          />
 
           <div className="im-step__actions">
             <Button variant="outline-secondary" disabled={busy} onClick={onBackToMapping}>

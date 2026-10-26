@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, Badge, Button, Form } from "react-bootstrap";
+import { Alert, Badge, Button } from "react-bootstrap";
 import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
-import { columnsNeedingValues, suggestValueMapEntry } from "../../importMappingUtils";
-
-const SELECT_MENU_PORTAL = {
-  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-};
+import {
+  columnsNeedingValues,
+  focusFirstValidationIssue,
+  suggestValueMapEntry,
+} from "../../importMappingUtils";
+import { selectMenuProps } from "../../selectMenuProps";
 
 const selectValue = (valueMap, fileValue) => {
   if (valueMap[fileValue] === undefined) return "__unset__";
@@ -80,6 +81,11 @@ const StepValues = ({
     return { needsAction: needsActionRows, done: doneRows, noSamples: noSampleRows };
   }, [rows]);
 
+  const sheetNames = useMemo(() => {
+    const set = new Set(rows.map((r) => r.sheet).filter(Boolean));
+    return set.size > 1;
+  }, [rows]);
+
   const setMapValue = (sheetName, header, fileValue, mapped) => {
     const sheets = (template.sheets || []).map((sheet) => {
       if (sheet.sheet !== sheetName) return sheet;
@@ -106,6 +112,20 @@ const StepValues = ({
     return `${t("Every value found in the file is mapped")} (${done.length} ${columnLabel}). ${tail}`;
   };
 
+  const groupRowsBySheet = (list) => {
+    const groups = [];
+    const indexBySheet = new Map();
+    list.forEach((row) => {
+      const name = row.sheet || "";
+      if (!indexBySheet.has(name)) {
+        indexBySheet.set(name, groups.length);
+        groups.push({ sheetName: name, rows: [] });
+      }
+      groups[indexBySheet.get(name)].rows.push(row);
+    });
+    return groups;
+  };
+
   const renderMappingBlock = (row, editable) => {
     const isBool =
       row.meta?.valueType === "BOOLEAN" || row.meta?.valueType === "TRUE_ONLY";
@@ -120,7 +140,9 @@ const StepValues = ({
           <span className="im-map-block__target">
             {t("maps to")} {targetLabel}
           </span>
-          {row.sheet && <span className="im-map-block__sheet">{row.sheet}</span>}
+          {!sheetNames && row.sheet && (
+            <span className="im-map-block__sheet">{row.sheet}</span>
+          )}
         </div>
         {row.moreValues && (
           <div className="im-map-block__hint">
@@ -163,15 +185,15 @@ const StepValues = ({
             const current = selectValue(valueMap, value);
             const selected = valueOptions.find((o) => o.value === current) || valueOptions[0];
             return (
-              <div className="im-map-pair" key={`${row.column.header}-${value}`}>
-                <label className="im-map-pair__from">{String(value)}</label>
+              <div className="im-map-pair" key={`${row.column.header}-${String(value)}`}>
+                <label className="im-map-pair__from">
+                  {value === "" || value == null ? t("(blank)") : String(value)}
+                </label>
                 <Select
                   className="im-column-select"
                   classNamePrefix="im-select"
                   isDisabled={busy || !editable}
                   isSearchable
-                  menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-                  menuPosition="fixed"
                   options={valueOptions}
                   value={selected}
                   onChange={(opt) => {
@@ -184,7 +206,7 @@ const StepValues = ({
                       setMapValue(row.sheet, row.column.header, value, v);
                     }
                   }}
-                  styles={SELECT_MENU_PORTAL}
+                  {...selectMenuProps}
                 />
               </div>
             );
@@ -192,6 +214,25 @@ const StepValues = ({
         </div>
       </div>
     );
+  };
+
+  const renderGrouped = (list, editable) =>
+    groupRowsBySheet(list).map((group) => (
+      <div className="im-sheet-group" key={group.sheetName || "sheet"}>
+        {sheetNames && (
+          <h6 className="im-sheet-group__title">{group.sheetName}</h6>
+        )}
+        <div className="im-two-col">
+          {group.rows.map((row) => renderMappingBlock(row, editable))}
+        </div>
+      </div>
+    ));
+
+  const continueNext = () => {
+    if (needsAction.length) {
+      focusFirstValidationIssue();
+    }
+    onNext();
   };
 
   if (!rows.length) {
@@ -220,7 +261,6 @@ const StepValues = ({
         {t(
           "Match Excel values to the program's options. Suggested matches are filled in for you — only change what looks wrong."
         )}
-
       </p>
 
       {needsAction.length === 0 ? (
@@ -228,7 +268,7 @@ const StepValues = ({
           <strong>{t("All set.")}</strong> {mappedSummary()}
         </Alert>
       ) : (
-        <Alert variant="warning" className="im-map-banner">
+        <Alert variant="warning" className="im-map-banner" data-im-invalid>
           <strong>
             {needsAction.length} {needsAction.length === 1 ? t("column") : t("columns")}
           </strong>{" "}
@@ -241,7 +281,7 @@ const StepValues = ({
       {needsAction.length > 0 && (
         <section className="im-map-section">
           <h6 className="im-map-section__title">{t("Needs your attention")}</h6>
-          {needsAction.map((row) => renderMappingBlock(row, true))}
+          {renderGrouped(needsAction, true)}
         </section>
       )}
 
@@ -254,7 +294,7 @@ const StepValues = ({
           >
             {showDone ? t("Hide") : t("Show")} {t("auto-mapped columns")} ({done.length})
           </button>
-          {showDone && done.map((row) => renderMappingBlock(row, true))}
+          {showDone && renderGrouped(done, true)}
         </section>
       )}
 
@@ -265,7 +305,8 @@ const StepValues = ({
             className="im-map-toggle"
             onClick={() => setShowNoSamples((v) => !v)}
           >
-            {showNoSamples ? t("Hide") : t("Show")} {t("columns with no sample values")} ({noSamples.length})
+            {showNoSamples ? t("Hide") : t("Show")} {t("columns with no sample values")} (
+            {noSamples.length})
           </button>
           {showNoSamples && (
             <div className="im-map-quiet-list">
@@ -295,7 +336,7 @@ const StepValues = ({
         <Button variant="outline-secondary" disabled={busy} onClick={onBack}>
           {t("Back")}
         </Button>
-        <Button className="nextbtn" disabled={busy} onClick={onNext}>
+        <Button className="nextbtn" disabled={busy} onClick={continueNext}>
           {needsAction.length ? t("Next anyway") : t("Next")}
           {needsAction.length === 0 && done.length + noSamples.length > 0 ? (
             <Badge bg="light" text="dark" className="ms-2">

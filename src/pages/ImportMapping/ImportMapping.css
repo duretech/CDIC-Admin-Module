@@ -103,6 +103,94 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  border: 0 !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background: transparent;
+}
+
+.im-actions::before,
+.im-actions::after {
+  display: none !important;
+  content: none !important;
+  border: 0 !important;
+}
+
+.im-table td.im-actions,
+.im-table .im-actions {
+  border-bottom: 1px solid #e6ebf2;
+  vertical-align: middle;
+}
+
+.im-actions .btn {
+  border-bottom: 1px solid currentColor !important;
+  text-decoration: none;
+  opacity: 1;
+  box-shadow: none !important;
+}
+
+.im-actions .btn::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* CoreUI outline-secondary uses #c8ced3 (looks disabled) — force readable enabled look. */
+.im-page .btn-outline-secondary,
+.im-page .btn-outline-secondary:not(:disabled):not(.disabled) {
+  opacity: 1 !important;
+  filter: none !important;
+  color: #1e3a5f !important;
+  background-color: #fff !important;
+  border: 1px solid #94a3b8 !important;
+  font-weight: 600;
+}
+
+.im-page .btn-outline-secondary:hover:not(:disabled):not(.disabled),
+.im-page .btn-outline-secondary:focus:not(:disabled):not(.disabled) {
+  color: #fff !important;
+  background-color: #1e3a5f !important;
+  border-color: #1e3a5f !important;
+}
+
+.im-page .btn-outline-primary,
+.im-page .btn-outline-primary:not(:disabled):not(.disabled) {
+  opacity: 1 !important;
+  filter: none !important;
+  color: #0b5ed7 !important;
+  background-color: #fff !important;
+  border: 1px solid #0b5ed7 !important;
+  font-weight: 600;
+}
+
+.im-page .btn-outline-primary:hover:not(:disabled):not(.disabled),
+.im-page .btn-outline-primary:focus:not(:disabled):not(.disabled) {
+  color: #fff !important;
+  background-color: #0b5ed7 !important;
+  border-color: #0b5ed7 !important;
+}
+
+.im-page .btn-outline-danger,
+.im-page .btn-outline-danger:not(:disabled):not(.disabled) {
+  opacity: 1 !important;
+  filter: none !important;
+  color: #b42318 !important;
+  background-color: #fff !important;
+  border: 1px solid #f04438 !important;
+  font-weight: 600;
+}
+
+.im-page .btn-outline-secondary:disabled,
+.im-page .btn-outline-primary:disabled,
+.im-page .btn-outline-danger:disabled,
+.im-actions .btn:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed;
+}
+
+.im-page a.btn.btn-outline-secondary,
+.im-page a.btn.btn-outline-primary {
+  opacity: 1 !important;
+  pointer-events: auto;
 }
 
 .im-wizard {
@@ -176,7 +264,103 @@
 .im-file-row {
   display: flex;
   gap: 8px;
+  align-items: stretch;
+}
+
+.im-file-row .form-control {
+  flex: 1 1 auto;
+  min-height: 38px;
+}
+
+.im-file-row .btn {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding-left: 16px;
+  padding-right: 16px;
+  align-self: stretch;
+}
+
+.im-wizard > .btn-link,
+.im-wizard .btn-link.px-0,
+.im-wizard .im-back-templates {
+  text-decoration: none !important;
+  border: 0 !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.im-wizard .btn-link.px-0:hover,
+.im-wizard .btn-link.px-0:focus,
+.im-wizard .im-back-templates:hover,
+.im-wizard .im-back-templates:focus {
+  text-decoration: none !important;
+  border-bottom: none !important;
+}
+
+.im-two-col > .im-map-block {
+  max-width: none;
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* Two-up grids to cut scrolling */
+.im-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  align-items: start;
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .im-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.im-sheet-group {
+  margin-bottom: 16px;
+}
+
+.im-sheet-group__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e3a5f;
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e6ebf2;
+}
+
+.im-table-scroll {
+  max-height: min(60vh, 520px);
+  overflow: auto;
+  border: 1px solid #e6ebf2;
+  border-radius: 6px;
+}
+
+.im-table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+}
+
+.im-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.im-pagination button {
+  min-width: 32px;
+}
+
+.im-page.im-dropdown-open {
+  overflow: hidden;
 }
 
 .im-sheet-card {

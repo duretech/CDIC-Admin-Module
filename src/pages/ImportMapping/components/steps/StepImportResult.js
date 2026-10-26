@@ -7,9 +7,11 @@ import {
   filterImportErrors,
   formatGeneratedValuesSummary,
   formatOrgUnitResult,
+  normalizeImportErrorRow,
   resolveErrorColumn,
-  resolveUidsInText,
+  simplifyImportErrorMessage,
 } from "../../importMappingUtils";
+import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
 import DatasetPanel from "../DatasetPanel";
 
@@ -32,7 +34,10 @@ const StepImportResult = ({
   const [sheetFilter, setSheetFilter] = useState("");
 
   const visibleErrors = useMemo(
-    () => filterImportErrors(result?.errors || [], programMeta, template),
+    () =>
+      filterImportErrors(result?.errors || [], programMeta, template).map(
+        normalizeImportErrorRow
+      ),
     [result, programMeta, template]
   );
   const ignoredGeneratedCount = useMemo(
@@ -150,11 +155,15 @@ const StepImportResult = ({
             </tr>
           </thead>
           <tbody>
-            {["TRACKED_ENTITY", "ENROLLMENT", "EVENT"].map((type) => {
+            {[
+              ["TRACKED_ENTITY", t("Patients")],
+              ["ENROLLMENT", t("Enrollments")],
+              ["EVENT", t("Events")],
+            ].map(([type, label]) => {
               const row = dhis2[type] || {};
               return (
                 <tr key={type}>
-                  <td>{type}</td>
+                  <td>{label}</td>
                   <td>{row.created ?? 0}</td>
                   <td>{row.updated ?? 0}</td>
                   <td>{row.ignored ?? 0}</td>
@@ -174,16 +183,15 @@ const StepImportResult = ({
             classNamePrefix="im-select"
             isSearchable
             isClearable
-            menuPortalTarget={typeof document !== "undefined" ? document.body : null}
-            menuPosition="fixed"
             placeholder={t("All sheets")}
             options={sheets.map((s) => ({ value: s, label: s }))}
             value={
               sheetFilter ? { value: sheetFilter, label: sheetFilter } : null
             }
             onChange={(opt) => setSheetFilter(opt?.value || "")}
+            {...selectMenuProps}
             styles={{
-              menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+              ...selectMenuProps.styles,
               control: (base) => ({ ...base, minWidth: 200 }),
             }}
           />
@@ -230,8 +238,10 @@ const StepImportResult = ({
                 <td>{err.sheet}</td>
                 <td>{err.row}</td>
                 <td>{resolveErrorColumn(err.column, programMeta)}</td>
-                <td>{err.value ?? "—"}</td>
-                <td>{resolveUidsInText(err.message, programMeta)}</td>
+                <td>
+                  {err.value === "" || err.value == null ? "—" : String(err.value)}
+                </td>
+                <td>{simplifyImportErrorMessage(err.message, programMeta)}</td>
               </tr>
             ))}
           </tbody>
