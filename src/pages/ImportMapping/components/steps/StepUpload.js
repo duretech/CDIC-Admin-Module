@@ -17,6 +17,7 @@ const StepUpload = ({
   onClearError,
   onSubmitFile,
   onContinueExisting,
+  onClearFile,
   onUseTemplate,
   onMapManually,
   editingTemplateName,
@@ -42,6 +43,7 @@ const StepUpload = ({
     setSelectedFile(null);
     setLocalName("");
     if (inputRef.current) inputRef.current.value = "";
+    if (onClearFile) onClearFile();
   };
 
   const canContinue = Boolean(programId && (selectedFile || (fileId && localName)));
@@ -49,6 +51,10 @@ const StepUpload = ({
   const handleContinue = () => {
     if (selectedFile) onSubmitFile(selectedFile);
     else if (fileId && onContinueExisting) onContinueExisting();
+  };
+
+  const openPicker = () => {
+    if (!busy && inputRef.current) inputRef.current.click();
   };
 
   return (
@@ -69,23 +75,51 @@ const StepUpload = ({
 
       <Form.Group className="mb-3">
         <Form.Label>{t("Excel file *")}</Form.Label>
+        {/* Native file inputs cannot show a restored File — use a display field. */}
+        <input
+          ref={inputRef}
+          type="file"
+          className="d-none"
+          accept=".xls,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          disabled={busy}
+          onChange={onFile}
+        />
         <div className="im-file-row">
-          <Form.Control
-            ref={inputRef}
-            type="file"
-            accept=".xls,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          <button
+            type="button"
+            className="im-file-display"
             disabled={busy}
-            onChange={onFile}
-          />
-          {(localName || selectedFile) && (
-            <Button variant="outline-secondary" disabled={busy} onClick={clearFile}>
+            onClick={openPicker}
+            title={localName || t("Choose a file")}
+          >
+            <span className={localName ? "im-file-display__name" : "im-file-display__placeholder"}>
+              {localName || t("No file chosen")}
+            </span>
+          </button>
+          <Button
+            type="button"
+            variant="outline-secondary"
+            className="im-btn-field"
+            disabled={busy}
+            onClick={openPicker}
+          >
+            {t("Choose File")}
+          </Button>
+          {localName ? (
+            <Button
+              type="button"
+              variant="outline-secondary"
+              className="im-btn-field"
+              disabled={busy}
+              onClick={clearFile}
+            >
               {t("Clear")}
             </Button>
-          )}
+          ) : null}
         </div>
-        {localName && (
+        {localName && fileId && !selectedFile && (
           <small className="text-muted d-block mt-1">
-            {t("Selected")}: {localName}
+            {t("Previously selected file is kept. Choose File to replace it.")}
           </small>
         )}
       </Form.Group>
@@ -145,7 +179,7 @@ const StepUpload = ({
             >
               {t("Use template")}
             </Button>
-            <Button variant="outline-secondary" disabled={busy} onClick={onMapManually}>
+            <Button variant="outline-secondary" className="im-btn-field" disabled={busy} onClick={onMapManually}>
               {t("Map manually")}
             </Button>
           </div>

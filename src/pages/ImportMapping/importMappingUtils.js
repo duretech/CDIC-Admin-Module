@@ -355,28 +355,65 @@ const normalizeOptionToken = (value) =>
     .replace(/^\+/, "")
     .toLowerCase();
 
+/** Prefer option code; fall back to name/id when code is blank. */
+export const optionStoredValue = (opt) => {
+  if (!opt) return "";
+  if (opt.code != null && String(opt.code).trim() !== "") return String(opt.code);
+  if (opt.name != null && String(opt.name).trim() !== "") return String(opt.name);
+  return opt.id != null ? String(opt.id) : "";
+};
+
+const GENDER_ALIASES = {
+  m: ["m", "male", "man", "boy"],
+  f: ["f", "female", "woman", "girl"],
+  male: ["m", "male", "man", "boy"],
+  female: ["f", "female", "woman", "girl"],
+};
+
 export const suggestValueMapEntry = (fileValue, meta) => {
   const raw = String(fileValue ?? "").trim();
   if (!raw) return undefined;
   const lower = raw.toLowerCase();
   const normalized = normalizeOptionToken(raw);
   if (meta?.optionSet?.options?.length) {
-    const byCode = meta.optionSet.options.find(
-      (o) => String(o.code || "").toLowerCase() === lower
-    );
-    if (byCode) return byCode.code;
-    const byCodeLoose = meta.optionSet.options.find(
+    const options = meta.optionSet.options;
+    const stored = (o) => optionStoredValue(o);
+
+    const byCode = options.find((o) => String(o.code || "").toLowerCase() === lower);
+    if (byCode) return stored(byCode);
+    const byCodeLoose = options.find(
       (o) => normalizeOptionToken(o.code) === normalized
     );
-    if (byCodeLoose) return byCodeLoose.code;
-    const byName = meta.optionSet.options.find(
-      (o) => String(o.name || "").toLowerCase() === lower
-    );
-    if (byName) return byName.code;
-    const byNameLoose = meta.optionSet.options.find(
+    if (byCodeLoose) return stored(byCodeLoose);
+    const byName = options.find((o) => String(o.name || "").toLowerCase() === lower);
+    if (byName) return stored(byName);
+    const byNameLoose = options.find(
       (o) => normalizeOptionToken(o.name) === normalized
     );
-    if (byNameLoose) return byNameLoose.code;
+    if (byNameLoose) return stored(byNameLoose);
+
+    // Gender-style shortcuts: M → Male, F → Female (match code or name).
+    const aliases = GENDER_ALIASES[normalized];
+    if (aliases) {
+      const byAlias = options.find((o) => {
+        const tokens = [
+          normalizeOptionToken(o.code),
+          normalizeOptionToken(o.name),
+        ];
+        return tokens.some((tok) => aliases.includes(tok));
+      });
+      if (byAlias) return stored(byAlias);
+    }
+
+    // Single-letter → option whose name/code starts with that letter (unique).
+    if (normalized.length === 1) {
+      const starts = options.filter((o) => {
+        const name = normalizeOptionToken(o.name);
+        const code = normalizeOptionToken(o.code);
+        return name.startsWith(normalized) || code.startsWith(normalized);
+      });
+      if (starts.length === 1) return stored(starts[0]);
+    }
     return undefined;
   }
   if (meta?.valueType === "BOOLEAN" || meta?.valueType === "TRUE_ONLY") {
@@ -384,6 +421,18 @@ export const suggestValueMapEntry = (fileValue, meta) => {
   }
   return undefined;
 };
+
+/** Stages shown in the tracker data-entry / registry form (exclude dashboards etc.). */
+export const formStagesForMapping = (programMeta) =>
+  (programMeta?.stages || []).filter((stage) => {
+    if (!stage) return false;
+    if (stage.displayInForm === false || stage.displayForm === false) return false;
+    if (stage.hideInDataEntry === true || stage.hidden === true) return false;
+    if (stage.access?.data?.write === false) return false;
+    const name = String(stage.name || stage.displayName || "").toLowerCase();
+    if (/dashboard|summary|overview|analytics|report only/i.test(name)) return false;
+    return true;
+  });
 
 const emptyInspectSheet = (sheet) => ({
   sheet: sheet.name,
@@ -889,20 +938,22 @@ export const templateForSave = (template) => {
 /** Scroll/focus the first validation issue on the current wizard step. */
 export const focusFirstValidationIssue = (root) => {
   if (typeof document === "undefined") return;
-  const scope = root || document.querySelector(".im-step") || document;
+  const scope = root || document.querySelector(".im-step") || document.body;
   const el =
+    scope.querySelector?.("[data-im-invalid]") ||
+    scope.querySelector?.(".is-invalid") ||
     scope.querySelector?.(".im-map-block--warn") ||
     scope.querySelector?.(".alert-danger") ||
     scope.querySelector?.(".im-map-banner.alert-warning") ||
-    scope.querySelector?.(".is-invalid") ||
-    scope.querySelector?.("[data-im-invalid]");
+    scope.querySelector?.(".im-map-section .im-map-block") ||
+    scope.querySelector?.(".im-mandatory-row");
   if (!el) return;
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   const focusable =
-    el.matches?.("input,select,textarea,button")
+    el.matches?.("input,select,textarea,button,[href]")
       ? el
       : el.querySelector?.(
-          "input, select, textarea, button, [tabindex]:not([tabindex='-1'])"
+          "input:not([type='hidden']), select, textarea, button, .im-select__input, [tabindex]:not([tabindex='-1'])"
         );
   if (focusable && typeof focusable.focus === "function") {
     try {
@@ -1027,18 +1078,53 @@ export const simplifyImportErrorMessage = (message, programMeta) => {
   let text = resolveUidsInText(message, programMeta);
   if (!text) return "";
   text = text
-    .replace(/Data is missing for Column\s*/gi, "Missing value for ")
+    .replace(/Data is missing for Column\s*['"]?/gi, "Missing value for ")
     .replace(/Data is missing for\s*/gi, "Missing value for ")
-    .replace(/\s+is missing\.?$/i, " is missing")
     .replace(/\s{2,}/g, " ")
-    .trim();
+    .trim()
+    .replace(/^['"]+|['"]+$/g, "");
   return text;
 };
 
-/** Fix common API field mix-ups (e.g. sheet name shown as the cell value). */
+/** Normalize API error shapes and fix common field mix-ups. */
 export const normalizeImportErrorRow = (err) => {
   if (!err || typeof err !== "object") return err;
-  const next = { ...err };
+  const next = {
+    sheet: err.sheet ?? err.sheetName ?? err.sheet_name ?? "",
+    row: err.row ?? err.rowNumber ?? err.rowIndex ?? err.row_number ?? "",
+    column:
+      err.column ??
+      err.columnName ??
+      err.header ??
+      err.field ??
+      err.column_name ??
+      "",
+    value: err.value ?? err.cellValue ?? err.rawValue ?? err.cell_value ?? "",
+    message: err.message ?? err.error ?? err.detail ?? err.msg ?? "",
+  };
+
+  // Column cell wrongly holds the full "Data is missing…" sentence.
+  if (/data is missing/i.test(String(next.column)) && !next.message) {
+    next.message = String(next.column);
+    next.column = "";
+  }
+
+  const missingMatch = String(next.message).match(
+    /data is missing for column\s+['"]?(.+?)['"]?(?:\.|$)/i
+  );
+  if (missingMatch) {
+    const colName = missingMatch[1].trim();
+    if (
+      !next.column ||
+      next.column === next.sheet ||
+      /data is missing/i.test(String(next.column))
+    ) {
+      next.column = colName;
+    }
+    next.message = `Missing value for ${colName}`;
+  }
+
+  // Value column wrongly shows the sheet name.
   if (
     next.value != null &&
     next.sheet != null &&
@@ -1046,5 +1132,27 @@ export const normalizeImportErrorRow = (err) => {
   ) {
     next.value = "";
   }
+
+  // Value holds the error text; message empty.
+  if (
+    !next.message &&
+    /not a valid|missing|invalid|required/i.test(String(next.value))
+  ) {
+    next.message = String(next.value);
+    next.value = "";
+  }
+
+  // Message is only the sheet name — useless; clear if column already set.
+  if (
+    next.message &&
+    next.sheet &&
+    String(next.message).trim() === String(next.sheet).trim()
+  ) {
+    next.message = next.column
+      ? `Missing value for ${next.column}`
+      : "Validation error";
+  }
+
+  next.message = simplifyImportErrorMessage(next.message, null);
   return next;
 };

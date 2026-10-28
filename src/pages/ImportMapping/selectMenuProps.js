@@ -1,19 +1,35 @@
 /** Shared react-select props: portal menus + lock page scroll while open. */
 
+let scrollLockCount = 0;
+let previousBodyOverflow = "";
+
 const lockPageScroll = () => {
   if (typeof document === "undefined") return;
-  const page = document.querySelector(".im-page");
-  if (page) page.classList.add("im-dropdown-open");
-  document.body.style.overflow = "hidden";
+  if (scrollLockCount === 0) {
+    previousBodyOverflow = document.body.style.overflow || "";
+    document.body.style.overflow = "hidden";
+    document.querySelector(".im-page")?.classList.add("im-dropdown-open");
+  }
+  scrollLockCount += 1;
 };
 
 const unlockPageScroll = () => {
   if (typeof document === "undefined") return;
-  const page = document.querySelector(".im-page");
-  if (page) page.classList.remove("im-dropdown-open");
-  if (!document.querySelector(".im-select__menu")) {
-    document.body.style.overflow = "";
+  scrollLockCount = Math.max(0, scrollLockCount - 1);
+  if (scrollLockCount === 0) {
+    document.body.style.overflow = previousBodyOverflow;
+    previousBodyOverflow = "";
+    document.querySelector(".im-page")?.classList.remove("im-dropdown-open");
   }
+};
+
+/** Force-unlock if a menu unmounts without onMenuClose (e.g. step change). */
+export const resetSelectScrollLock = () => {
+  scrollLockCount = 0;
+  if (typeof document === "undefined") return;
+  document.body.style.overflow = previousBodyOverflow || "";
+  previousBodyOverflow = "";
+  document.querySelector(".im-page")?.classList.remove("im-dropdown-open");
 };
 
 export const SELECT_MENU_PORTAL = {

@@ -86,6 +86,7 @@ const StepColumns = ({
   const [showIgnored, setShowIgnored] = useState(false);
   const [showOtherUnmapped, setShowOtherUnmapped] = useState(false);
   const [showOtherWarnings, setShowOtherWarnings] = useState(true);
+  const [collapsedSheets, setCollapsedSheets] = useState({});
 
   const flatColumns = useMemo(() => {
     const rows = [];
@@ -227,15 +228,44 @@ const StepColumns = ({
     return groups;
   };
 
+  const toggleSheetCollapse = (sheetName) => {
+    setCollapsedSheets((prev) => ({
+      ...prev,
+      [sheetName]: !prev[sheetName],
+    }));
+  };
+
   const renderGroupedBlocks = (rows) =>
-    groupRowsBySheet(rows).map((group) => (
-      <div className="im-sheet-group" key={group.sheetName || "sheet"}>
-        {usedSheets.length > 1 && (
-          <h6 className="im-sheet-group__title">{group.sheetName}</h6>
-        )}
-        <div className="im-two-col">{group.rows.map(renderColumnBlock)}</div>
-      </div>
-    ));
+    groupRowsBySheet(rows).map((group) => {
+      const collapsed = Boolean(collapsedSheets[group.sheetName]);
+      return (
+        <div className="im-sheet-group" key={group.sheetName || "sheet"}>
+          {usedSheets.length > 1 ? (
+            <button
+              type="button"
+              className="im-sheet-group__toggle"
+              onClick={() => toggleSheetCollapse(group.sheetName)}
+              aria-expanded={!collapsed}
+            >
+              <span className="im-sheet-group__chevron" aria-hidden>
+                {collapsed ? "▸" : "▾"}
+              </span>
+              <span className="im-sheet-group__title mb-0">
+                {group.sheetName}
+                <span className="text-muted fw-normal">
+                  {" "}
+                  ({group.rows.length}{" "}
+                  {group.rows.length === 1 ? t("column") : t("columns")})
+                </span>
+              </span>
+            </button>
+          ) : null}
+          {!collapsed && (
+            <div className="im-two-col">{group.rows.map(renderColumnBlock)}</div>
+          )}
+        </div>
+      );
+    });
 
   const targetSelectOptions = (stages) => {
     const patientFields = ["PATIENT_ID", "ENROLLMENT_DATE", "INCIDENT_DATE"];

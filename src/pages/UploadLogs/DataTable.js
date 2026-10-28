@@ -33,6 +33,45 @@ const getErrorFilePath = (fileUrl) => {
   return `${path.slice(0, lastDot)}_onlyError${path.slice(lastDot)}`;
 };
 
+/** Prefer explicit error URL fields from import-mapping / upload logs. */
+const resolveErrorFileCandidates = (row, fileUrl) => {
+  const candidates = [];
+  const push = (u) => {
+    if (u && !candidates.includes(u)) candidates.push(u);
+  };
+  if (row) {
+    push(row.errorFileUrl);
+    push(row.errorfileurl);
+    push(row.error_file_url);
+    push(row.errorFile);
+  }
+  push(getErrorFilePath(fileUrl));
+  // Some imports append _error before the extension instead of _onlyError.
+  if (fileUrl) {
+    try {
+      let path = fileUrl;
+      if (fileUrl.startsWith("http")) path = new URL(fileUrl).pathname;
+      const lastDot = path.lastIndexOf(".");
+      if (lastDot !== -1) {
+        push(`${path.slice(0, lastDot)}_error${path.slice(lastDot)}`);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return candidates.filter(Boolean);
+};
+
+const openDownload = (url) => {
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 const checkFileExists = async (path) => {
   try {
     let response = await fetch(path, { method: "HEAD" });
@@ -52,10 +91,10 @@ const checkFileExists = async (path) => {
   }
 };
 
-function ErrorFileCell({ fileUrl, status }) {
+function ErrorFileCell({ fileUrl, status, row }) {
   const { t } = useCaseInsensitiveTranslation();
   const [checking, setChecking] = React.useState(false);
-  const errorPath = getErrorFilePath(fileUrl);
+  const candidates = resolveErrorFileCandidates(row?.original || row, fileUrl);
 
   const showNoErrorFileMessage = () => {
     swal({
@@ -67,23 +106,32 @@ function ErrorFileCell({ fileUrl, status }) {
   };
 
   const handleClick = async () => {
-    if (!errorPath) {
+    if (!candidates.length) {
       showNoErrorFileMessage();
       return;
     }
 
     setChecking(true);
-    const exists = await checkFileExists(errorPath);
+    let found = null;
+    for (const path of candidates) {
+      // Absolute URLs from import mapping — try open directly after a quick check.
+      if (/^https?:\/\//i.test(path)) {
+        const exists = await checkFileExists(path);
+        if (exists) {
+          found = path;
+          break;
+        }
+        continue;
+      }
+      if (await checkFileExists(path)) {
+        found = path;
+        break;
+      }
+    }
     setChecking(false);
 
-    if (exists) {
-      const link = document.createElement("a");
-      link.href = errorPath;
-      link.target = "_self";
-      link.rel = "noopener noreferrer";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+    if (found) {
+      openDownload(found);
     } else {
       showNoErrorFileMessage();
     }
@@ -257,18 +305,29 @@ const Table = (props) => {
             accessor: "fileurl",
             Cell: ({ row, value }) => {
               const status = row.original.status;
+              const responseUrl =
+                row.original.responseFileUrl ||
+                row.original.responsefileurl ||
+                row.original.fileurl ||
+                value;
 
               // Hide/disable when processing
               if (status === "Processing..." || status === "Processing..") {
-                return null; // if you want the cell to be completely blank
+                return null;
+              }
+
+              if (!responseUrl) {
+                return null;
               }
 
               return (
-                <a href={value} target="_self" rel="noopener noreferrer">
-                  <button className="btn btn-primary">
-                    <FontAwesomeIcon className="mr-0" icon={faFileExcel} />
-                  </button>
-                </a>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => openDownload(responseUrl)}
+                >
+                  <FontAwesomeIcon className="mr-0" icon={faFileExcel} />
+                </button>
               );
             },
           },
@@ -280,6 +339,7 @@ const Table = (props) => {
               <ErrorFileCell
                 fileUrl={value}
                 status={row.original.status}
+                row={row}
               />
             ),
           },
