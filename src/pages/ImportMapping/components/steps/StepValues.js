@@ -5,6 +5,7 @@ import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveT
 import {
   columnsNeedingValues,
   focusFirstValidationIssue,
+  optionStoredValue,
   suggestValueMapEntry,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
@@ -56,6 +57,14 @@ const StepValues = ({
           const suggested = suggestValueMapEntry(value, need.meta);
           if (suggested !== undefined) {
             valueMap[value] = suggested;
+            // Alias +/- phone-style values so validate matches either form.
+            const raw = String(value ?? "");
+            if (raw.startsWith("+")) {
+              const stripped = raw.slice(1);
+              if (valueMap[stripped] === undefined) valueMap[stripped] = suggested;
+            } else if (/^\d/.test(raw) && valueMap[`+${raw}`] === undefined) {
+              valueMap[`+${raw}`] = suggested;
+            }
             localChanged = true;
           }
         });
@@ -161,7 +170,9 @@ const StepValues = ({
                     ? code === "true"
                       ? t("Yes")
                       : t("No")
-                    : options.find((o) => o.code === code)?.name || code;
+                    : options.find((o) => optionStoredValue(o) === code)?.name ||
+                      options.find((o) => o.code === code)?.name ||
+                      code;
               return (
                 <div className="im-map-pair im-map-pair--done" key={`${row.column.header}-${value}`}>
                   <span className="im-map-pair__from">{String(value)}</span>
@@ -178,14 +189,19 @@ const StepValues = ({
                     { value: "false", label: t("No") },
                   ]
                 : options.map((opt) => ({
-                    value: opt.code,
-                    label: opt.name,
+                    value: optionStoredValue(opt),
+                    label: opt.name || optionStoredValue(opt),
                   }))),
             ];
             const current = selectValue(valueMap, value);
             const selected = valueOptions.find((o) => o.value === current) || valueOptions[0];
+            const needsChoice = valueMap[value] === undefined;
             return (
-              <div className="im-map-pair" key={`${row.column.header}-${String(value)}`}>
+              <div
+                className={`im-map-pair${needsChoice ? " im-map-pair--needs" : ""}`}
+                key={`${row.column.header}-${String(value)}`}
+                {...(needsChoice ? { "data-im-invalid": "true" } : {})}
+              >
                 <label className="im-map-pair__from">
                   {value === "" || value == null ? t("(blank)") : String(value)}
                 </label>
@@ -231,6 +247,7 @@ const StepValues = ({
   const continueNext = () => {
     if (needsAction.length) {
       focusFirstValidationIssue();
+      return;
     }
     onNext();
   };
@@ -337,7 +354,7 @@ const StepValues = ({
           {t("Back")}
         </Button>
         <Button className="nextbtn" disabled={busy} onClick={continueNext}>
-          {needsAction.length ? t("Next anyway") : t("Next")}
+          {t("Next")}
           {needsAction.length === 0 && done.length + noSamples.length > 0 ? (
             <Badge bg="light" text="dark" className="ms-2">
               {t("Ready")}

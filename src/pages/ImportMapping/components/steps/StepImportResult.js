@@ -35,9 +35,14 @@ const StepImportResult = ({
 
   const visibleErrors = useMemo(
     () =>
-      filterImportErrors(result?.errors || [], programMeta, template).map(
-        normalizeImportErrorRow
-      ),
+      filterImportErrors(result?.errors || [], programMeta, template).map((err) => {
+        const normalized = normalizeImportErrorRow(err);
+        return {
+          ...normalized,
+          message: simplifyImportErrorMessage(normalized.message, programMeta),
+          columnLabel: resolveErrorColumn(normalized.column, programMeta),
+        };
+      }),
     [result, programMeta, template]
   );
   const ignoredGeneratedCount = useMemo(
@@ -235,13 +240,13 @@ const StepImportResult = ({
             )}
             {rows.map((err, index) => (
               <tr key={`${err.sheet}-${err.row}-${index}`}>
-                <td>{err.sheet}</td>
-                <td>{err.row}</td>
-                <td>{resolveErrorColumn(err.column, programMeta)}</td>
+                <td>{err.sheet || "—"}</td>
+                <td>{err.row ?? "—"}</td>
+                <td>{err.columnLabel || err.column || "—"}</td>
                 <td>
                   {err.value === "" || err.value == null ? "—" : String(err.value)}
                 </td>
-                <td>{simplifyImportErrorMessage(err.message, programMeta)}</td>
+                <td>{err.message || "—"}</td>
               </tr>
             ))}
           </tbody>

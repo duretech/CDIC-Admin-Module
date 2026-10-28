@@ -34,6 +34,8 @@ import StepValues from "./components/steps/StepValues";
 import StepSettings from "./components/steps/StepSettings";
 import StepValidate from "./components/steps/StepValidate";
 import StepImportResult from "./components/steps/StepImportResult";
+import { resetSelectScrollLock } from "./selectMenuProps";
+import swal from "sweetalert";
 import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import "./ImportMapping.css";
 
@@ -71,6 +73,7 @@ const ImportMapping = () => {
   const setPartial = (patch) => setState((prev) => ({ ...prev, ...patch }));
 
   const goTo = (step) => {
+    resetSelectScrollLock();
     setState((prev) => {
       const order = [
         STEP.LIST,
@@ -444,7 +447,26 @@ const ImportMapping = () => {
             state.selectedOrgUnit
           );
       const result = await runImport(payload);
-      setPartial({ importResult: result });
+      setPartial({ importResult: result, progressMessage: "" });
+      // Drop the blocking overlay before SweetAlert so the dialog is visible.
+      busyRef.current = false;
+      setBusy(false);
+      const patients = result?.patients || {};
+      const imported = (patients.new || 0) + (patients.existing || 0);
+      const isOk =
+        result?.status === "OK" ||
+        result?.status === "WARNING" ||
+        imported > 0;
+      await swal({
+        title: isOk ? t("Success") : t("Import finished"),
+        text: isOk
+          ? `${t("Patients imported successfully")}${
+              imported ? ` — ${imported} ${t("patients")}` : ""
+            }.`
+          : t("Import finished with errors. Review the result details."),
+        icon: isOk ? "success" : "warning",
+        button: t("OK"),
+      });
       goTo(STEP.RESULT);
     });
 
@@ -550,6 +572,15 @@ const ImportMapping = () => {
                 onContinueExisting={() => {
                   if (state.fileId) goTo(STEP.SHEETS);
                 }}
+                onClearFile={() =>
+                  setPartial({
+                    fileId: "",
+                    fileName: "",
+                    inspect: null,
+                    matchingTemplates: [],
+                    alignWarnings: [],
+                  })
+                }
                 onUseTemplate={useMatchingTemplate}
                 onMapManually={mapManually}
                 editingTemplateName={

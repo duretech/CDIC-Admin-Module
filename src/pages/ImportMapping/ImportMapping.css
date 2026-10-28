@@ -91,22 +91,39 @@
   font-size: 14px;
 }
 
-.im-table th {
-  font-size: 12px;
+.im-page .im-table thead th,
+.im-page .im-table-scroll thead th,
+.im-page table.im-table thead th {
+  font-size: 12px !important;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #6b7a90;
-  background: #f8fafc;
+  color: #1e3a5f !important;
+  background: #eef2f7 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  border-bottom: 1px solid #d5dde8 !important;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.im-page .im-table-scroll,
+.im-page .im-table-scroll table,
+.im-page .im-table {
+  transform: none !important;
 }
 
 .im-actions {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
+  align-items: center;
   border: 0 !important;
   border-bottom: none !important;
   box-shadow: none !important;
-  background: transparent;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 .im-actions::before,
@@ -114,24 +131,57 @@
   display: none !important;
   content: none !important;
   border: 0 !important;
+  height: 0 !important;
+  background: none !important;
 }
 
-.im-table td.im-actions,
-.im-table .im-actions {
-  border-bottom: 1px solid #e6ebf2;
+.im-table td {
   vertical-align: middle;
 }
 
-.im-actions .btn {
-  border-bottom: 1px solid currentColor !important;
-  text-decoration: none;
-  opacity: 1;
-  box-shadow: none !important;
+.im-table td .im-actions {
+  border: 0 !important;
+  border-bottom: none !important;
 }
 
-.im-actions .btn::after {
+.im-actions .btn,
+.im-actions .btn:focus,
+.im-actions .btn:active,
+.im-actions .btn:hover {
+  border-bottom-width: 1px !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+  position: relative;
+}
+
+.im-actions .btn::after,
+.im-actions .btn::before {
   display: none !important;
   content: none !important;
+}
+
+/* Uniform control height aligned with form fields */
+.im-page .im-btn-field,
+.im-page .btn.im-btn-field {
+  min-height: 38px;
+  height: 38px;
+  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.im-page .im-btn-field.btn-sm {
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.im-page .im-program-label {
+  min-height: 38px;
 }
 
 /* CoreUI outline-secondary uses #c8ced3 (looks disabled) — force readable enabled look. */
@@ -258,26 +308,62 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
   margin-top: 20px;
+}
+
+.im-step__actions .btn {
+  min-height: 38px;
+  height: 38px;
+  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
 }
 
 .im-file-row {
   display: flex;
   gap: 8px;
-  align-items: stretch;
+  align-items: center;
 }
 
-.im-file-row .form-control {
+.im-file-display {
   flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
   min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #d5dde8;
+  border-radius: 6px;
+  background: #fff;
+  color: #243447;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  box-sizing: border-box;
 }
 
-.im-file-row .btn {
+.im-file-display:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.im-file-display__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.im-file-display__placeholder {
+  color: #94a3b8;
+  font-size: 14px;
+}
+
+.im-file-row .im-btn-field {
   flex: 0 0 auto;
-  min-height: 38px;
-  padding-left: 16px;
-  padding-right: 16px;
-  align-self: stretch;
 }
 
 .im-wizard > .btn-link,
@@ -332,6 +418,32 @@
   border-bottom: 1px solid #e6ebf2;
 }
 
+.im-sheet-group__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0 0 8px;
+  margin: 0 0 8px;
+  border-bottom: 1px solid #e6ebf2;
+  cursor: pointer;
+  text-align: left;
+}
+
+.im-sheet-group__toggle .im-sheet-group__title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.im-sheet-group__chevron {
+  color: #1e3a5f;
+  font-size: 14px;
+  width: 1em;
+}
+
 .im-table-scroll {
   max-height: min(60vh, 520px);
   overflow: auto;
@@ -346,17 +458,74 @@
   background: #f8fafc;
 }
 
-.im-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 13px;
+/* Reuse global .table-linelist .pagination styles; keep layout scoped to IM page. */
+.im-page .im-templates-linelist {
+  position: relative;
+  overflow: visible;
+  height: auto;
 }
 
-.im-pagination button {
-  min-width: 32px;
+.im-page .im-templates-linelist .pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 5px;
+  border: 1px solid #fff;
+  background: transparent;
+}
+
+.im-page .im-templates-linelist .pagination button {
+  height: 34px;
+  width: 40px;
+  background-color: #4382ac !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+  margin-right: 10px;
+  padding: 0;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 1 !important;
+  flex: 0 0 auto;
+}
+
+.im-page .im-templates-linelist .pagination button:disabled {
+  background-color: #9e9e9e !important;
+  color: #fff !important;
+  cursor: not-allowed;
+  opacity: 1 !important;
+}
+
+.im-page .im-templates-linelist .pagination span {
+  color: #000;
+  white-space: nowrap;
+}
+
+.im-page .im-templates-linelist .pagination span input {
+  background: #4382ac;
+  color: #fff;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid #8c8c8c;
+  height: 34px;
+  width: 100px;
+  margin-left: 10px;
+  box-sizing: border-box;
+}
+
+.im-page .im-templates-linelist .pagination select {
+  height: 34px;
+  margin-left: 10px;
+  padding: 4px 8px;
+  border: 1px solid #8c8c8c;
+  border-radius: 5px;
+  background: #fff;
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 140px;
 }
 
 .im-page.im-dropdown-open {

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Alert, Button, Form } from "react-bootstrap";
 import Select from "react-select";
+import swal from "sweetalert";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   attrDisplayName,
@@ -58,26 +59,42 @@ const StepSettings = ({
   const identityType =
     template.patientIdentity?.type === "ATTRIBUTE" ? "ATTRIBUTE" : "ROW_KEY";
 
+  const applySelectedOrgUnitSource = () => {
+    const cleared = clearOrgUnitColumnMappings(template);
+    onChange({
+      ...cleared,
+      orgUnitSource: "SELECTED",
+      defaults: { ...(cleared.defaults || {}) },
+    });
+    setColumnHint(false);
+    setLocalError("");
+  };
+
   const setOrgUnitSource = (source) => {
     if (source === orgUnitSource) return;
     if (source === "SELECTED") {
       const mapped = findOrgUnitMappings(template);
       if (mapped.length) {
-        const ok = window.confirm(
-          t(
+        swal({
+          title: t("Org Unit is already mapped"),
+          text: t(
             "Org Unit is already mapped. Do you want to ignore these columns and select an Org Unit during upload?"
-          )
-        );
-        if (!ok) return;
+          ),
+          icon: "warning",
+          buttons: {
+            cancel: t("Cancel"),
+            confirm: {
+              text: t("Yes, ignore columns"),
+              value: true,
+            },
+          },
+          dangerMode: true,
+        }).then((ok) => {
+          if (ok) applySelectedOrgUnitSource();
+        });
+        return;
       }
-      const cleared = clearOrgUnitColumnMappings(template);
-      onChange({
-        ...cleared,
-        orgUnitSource: "SELECTED",
-        defaults: { ...(cleared.defaults || {}) },
-      });
-      setColumnHint(false);
-      setLocalError("");
+      applySelectedOrgUnitSource();
       return;
     }
     const defaults = { ...(template.defaults || {}) };

@@ -5,6 +5,7 @@ import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveT
 import {
   clearRemovedStageColumnMappings,
   focusFirstValidationIssue,
+  formStagesForMapping,
   isSheetActive,
   isSheetUsed,
   sheetStageUids,
@@ -21,11 +22,11 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
 
   const stageOptions = useMemo(
     () =>
-      (programMeta?.stages || []).map((stage) => ({
+      formStagesForMapping(programMeta).map((stage) => ({
         value: stage.id,
-        label: `${stage.name}${stage.repeatable ? ` (${t("repeatable")})` : ""}`,
+        label: stage.name,
       })),
-    [programMeta, t]
+    [programMeta]
   );
 
   const programRoleOptions = useMemo(
@@ -121,6 +122,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
           <Button
             size="sm"
             variant="outline-secondary"
+            className="im-btn-field"
             disabled={busy}
             onClick={() =>
               updateSheet(sheet.sheet, {

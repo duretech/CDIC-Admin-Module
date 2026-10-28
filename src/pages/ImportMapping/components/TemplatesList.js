@@ -30,6 +30,7 @@ const TemplatesList = ({
   const [apiError, setApiError] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
+  const [gotoInput, setGotoInput] = useState("1");
 
   const load = () => {
     if (!programId) {
@@ -42,6 +43,7 @@ const TemplatesList = ({
       .then((rows) => {
         setTemplates(rows);
         setPageIndex(0);
+        setGotoInput("1");
       })
       .catch((err) => setApiError(parseApiError(err)))
       .finally(() => setLoading(false));
@@ -59,21 +61,47 @@ const TemplatesList = ({
   }, [templates, pageIndex, pageSize]);
 
   useEffect(() => {
-    if (pageIndex > pageCount - 1) setPageIndex(Math.max(0, pageCount - 1));
+    if (pageIndex > pageCount - 1) {
+      const next = Math.max(0, pageCount - 1);
+      setPageIndex(next);
+      setGotoInput(String(next + 1));
+    }
   }, [pageIndex, pageCount]);
 
+  const goToPage = (index) => {
+    const clamped = Math.max(0, Math.min(pageCount - 1, index));
+    setPageIndex(clamped);
+    setGotoInput(String(clamped + 1));
+  };
+
   const handleDelete = (row) => {
+    const templateName = row.name || t("this template");
     swal({
       title: t("Delete template?"),
-      text: `${t("Delete")} "${t(row.name)}"? ${t("This cannot be undone.")}`,
+      text: `${t("Do you want to delete the template")} "${templateName}"? ${t("This cannot be undone.")}`,
       icon: "warning",
-      buttons: [t("Cancel"), t("Delete")],
+      buttons: {
+        cancel: t("Cancel"),
+        confirm: {
+          text: t("Delete"),
+          value: true,
+        },
+      },
       dangerMode: true,
     }).then((ok) => {
       if (!ok) return;
       setLoading(true);
       deleteTemplate(row.key)
-        .then(() => load())
+        .then(() => {
+          setLoading(false);
+          swal({
+            title: t("Success"),
+            text: `${t("Template")} "${templateName}" ${t("deleted successfully.")}`,
+            icon: "success",
+            button: t("OK"),
+          });
+          load();
+        })
         .catch((err) => {
           setApiError(parseApiError(err));
           setLoading(false);
@@ -90,7 +118,11 @@ const TemplatesList = ({
             {t("Save Excel layouts as templates, then validate and import into a tracker program.")}
           </p>
         </div>
-        <Button className="nextbtn" disabled={busy || loading || !programId} onClick={onNewImport}>
+        <Button
+          className="nextbtn im-btn-field"
+          disabled={busy || loading || !programId}
+          onClick={onNewImport}
+        >
           {t("New import")}
         </Button>
       </div>
@@ -102,7 +134,12 @@ const TemplatesList = ({
             {programName || programId || t("Program not available for this user")}
           </div>
         </div>
-        <Button variant="outline-secondary" disabled={busy || loading || !programId} onClick={load}>
+        <Button
+          variant="outline-secondary"
+          className="im-btn-field"
+          disabled={busy || loading || !programId}
+          onClick={load}
+        >
           {t("Refresh")}
         </Button>
       </div>
@@ -113,125 +150,152 @@ const TemplatesList = ({
         onClose={() => setApiError(null)}
       />
 
-      <div className="im-table-scroll">
-        <Table hover className="im-table mb-0">
-          <thead>
-            <tr>
-              <th>{t("Name")}</th>
-              <th>{t("Program")}</th>
-              <th>{t("Sheets")}</th>
-              <th>{t("Updated at")}</th>
-              <th>{t("Updated by")}</th>
-              <th>{t("Actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && (
+      <div className="table-linelist im-templates-linelist">
+        {!loading && templates.length > 0 && (
+          <div className="pagination">
+            <button type="button" disabled={pageIndex <= 0} onClick={() => goToPage(0)}>
+              {"<<"}
+            </button>{" "}
+            <button type="button" disabled={pageIndex <= 0} onClick={() => goToPage(pageIndex - 1)}>
+              {"<"}
+            </button>{" "}
+            <button
+              type="button"
+              disabled={pageIndex >= pageCount - 1}
+              onClick={() => goToPage(pageIndex + 1)}
+            >
+              {">"}
+            </button>{" "}
+            <button
+              type="button"
+              disabled={pageIndex >= pageCount - 1}
+              onClick={() => goToPage(pageCount - 1)}
+            >
+              {">>"}
+            </button>{" "}
+            <span>
+              {t("Page")} {pageIndex + 1} {t("of")} {pageCount}
+            </span>
+            <span>
+              | {t("Go to page")}:{" "}
+              <input
+                type="number"
+                min={1}
+                max={pageCount}
+                value={gotoInput}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9]/g, "");
+                  setGotoInput(raw);
+                  if (raw) goToPage(Number(raw) - 1);
+                }}
+                onBlur={(e) => {
+                  if (!e.target.value || e.target.value === "0") {
+                    goToPage(0);
+                  }
+                }}
+                style={{ width: "100px" }}
+              />
+            </span>{" "}
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                goToPage(0);
+              }}
+            >
+              {PAGE_SIZES.map((size) => (
+                <option key={size} value={size}>
+                  {t("Show")} {size}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <div className="im-table-scroll">
+          <Table hover className="im-table mb-0">
+            <thead>
               <tr>
-                <td colSpan={6} className="text-muted">
-                  {t("Loading templates…")}
-                </td>
+                <th>{t("Name")}</th>
+                <th>{t("Program")}</th>
+                <th>{t("Sheets")}</th>
+                <th>{t("Updated at")}</th>
+                <th>{t("Updated by")}</th>
+                <th>{t("Actions")}</th>
               </tr>
-            )}
-            {!loading && !programId && (
-              <tr>
-                <td colSpan={6} className="text-muted">
-                  {t("Program is not available for this user.")}
-                </td>
-              </tr>
-            )}
-            {!loading && programId && templates.length === 0 && (
-              <tr>
-                <td colSpan={6} className="text-muted">
-                  {t("No templates yet. Start a new import to create one.")}
-                </td>
-              </tr>
-            )}
-            {!loading &&
-              pageRows.map((row) => (
-                <tr key={row.key}>
-                  <td>
-                    <div className="fw-semibold">{row.name}</div>
-                    {row.description && (
-                      <div className="text-muted small">{row.description}</div>
-                    )}
-                  </td>
-                  <td>{programName || row.programUid || "—"}</td>
-                  <td>{row.sheetCount ?? "—"}</td>
-                  <td>{formatWhen(row.updatedAt)}</td>
-                  <td>{row.updatedBy || "—"}</td>
-                  <td className="im-actions">
-                    <Button
-                      size="sm"
-                      variant="outline-primary"
-                      disabled={busy}
-                      onClick={() => onEdit(row.key)}
-                    >
-                      {t("Edit")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline-secondary"
-                      disabled={busy}
-                      onClick={() => onDuplicate(row.key)}
-                    >
-                      {t("Duplicate")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline-danger"
-                      disabled={busy}
-                      onClick={() => handleDelete(row)}
-                    >
-                      {t("Delete")}
-                    </Button>
+            </thead>
+            <tbody>
+              {loading && (
+                <tr>
+                  <td colSpan={6} className="text-muted">
+                    {t("Loading templates…")}
                   </td>
                 </tr>
-              ))}
-          </tbody>
-        </Table>
-      </div>
-
-      {!loading && templates.length > 0 && (
-        <div className="im-pagination">
-          <Button
-            size="sm"
-            variant="outline-secondary"
-            disabled={pageIndex <= 0}
-            onClick={() => setPageIndex((p) => Math.max(0, p - 1))}
-          >
-            {t("Previous")}
-          </Button>
-          <span>
-            {t("Page")} {pageIndex + 1} {t("of")} {pageCount} ({templates.length}{" "}
-            {t("templates")})
-          </span>
-          <Button
-            size="sm"
-            variant="outline-secondary"
-            disabled={pageIndex >= pageCount - 1}
-            onClick={() => setPageIndex((p) => Math.min(pageCount - 1, p + 1))}
-          >
-            {t("Next")}
-          </Button>
-          <select
-            className="form-select form-select-sm"
-            style={{ width: "auto" }}
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setPageIndex(0);
-            }}
-            aria-label={t("Rows per page")}
-          >
-            {PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {t("Show")} {size}
-              </option>
-            ))}
-          </select>
+              )}
+              {!loading && !programId && (
+                <tr>
+                  <td colSpan={6} className="text-muted">
+                    {t("Program is not available for this user.")}
+                  </td>
+                </tr>
+              )}
+              {!loading && programId && templates.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="text-muted">
+                    {t("No templates yet. Start a new import to create one.")}
+                  </td>
+                </tr>
+              )}
+              {!loading &&
+                pageRows.map((row) => (
+                  <tr key={row.key}>
+                    <td>
+                      <div className="fw-semibold">{row.name}</div>
+                      {row.description && (
+                        <div className="text-muted small">{row.description}</div>
+                      )}
+                    </td>
+                    <td>{programName || row.programUid || "—"}</td>
+                    <td>{row.sheetCount ?? "—"}</td>
+                    <td>{formatWhen(row.updatedAt)}</td>
+                    <td>{row.updatedBy || "—"}</td>
+                    <td>
+                      <div className="im-actions">
+                        <Button
+                          size="sm"
+                          variant="outline-primary"
+                          className="im-btn-field"
+                          disabled={busy}
+                          onClick={() => onEdit(row.key)}
+                        >
+                          {t("Edit")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline-secondary"
+                          className="im-btn-field"
+                          disabled={busy}
+                          onClick={() => onDuplicate(row.key)}
+                        >
+                          {t("Duplicate")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline-danger"
+                          className="im-btn-field"
+                          disabled={busy}
+                          onClick={() => handleDelete(row)}
+                        >
+                          {t("Delete")}
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </Table>
         </div>
-      )}
+      </div>
     </div>
   );
 };
