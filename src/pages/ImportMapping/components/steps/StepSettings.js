@@ -373,7 +373,7 @@ const StepSettings = ({
             {generatedAttrs.some((a) => a.pattern)
               ? ` (${t("pattern")}: ${generatedAttrs
                   .filter((a) => a.pattern)
-                  .map((a) => `${attrDisplayName(a)} → ${a.pattern}`)
+                  .map((a) => `${attrDisplayName(a)} → ${t(a.pattern)}`)
                   .join("; ")})`
               : ""}
             . {t("Unchecked = values must come from the file.")}

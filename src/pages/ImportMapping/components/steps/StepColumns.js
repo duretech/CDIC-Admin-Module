@@ -38,7 +38,11 @@ const patientIdOptionLabel = (programMeta, t) => {
 
 const systemLabel = (programMeta, field, t) => {
   if (field === "PATIENT_ID") return patientIdOptionLabel(programMeta, t);
-  return programMeta?.systemFields?.find((f) => f.field === field)?.label || field;
+
+  const label =
+    programMeta?.systemFields?.find((f) => f.field === field)?.label || field;
+
+  return t(label);
 };
 
 const columnOptionValue = (sheetName, header) =>
@@ -149,8 +153,8 @@ const StepColumns = ({
         value: columnOptionValue(row.sheet.sheet, row.col.header),
         label:
           usedSheets.length > 1
-            ? `${row.col.header} (${row.sheet.sheet})`
-            : row.col.header,
+            ? `${t(row.col.header)} (${t(row.sheet.sheet)})`
+            : t(row.col.header),
         samples: row.samples,
         sheetName: row.sheet.sheet,
         header: row.col.header,
@@ -251,7 +255,7 @@ const StepColumns = ({
                 {collapsed ? "▸" : "▾"}
               </span>
               <span className="im-sheet-group__title mb-0">
-                {group.sheetName}
+                {t(group.sheetName)}
                 <span className="text-muted fw-normal">
                   {" "}
                   ({group.rows.length}{" "}
@@ -291,7 +295,7 @@ const StepColumns = ({
           const fill = attributeFillBadge(a, template);
           return {
             value: `ATTRIBUTE:${a.id}`,
-            label: `${attrDisplayName(a)}${a.mandatory && !fill ? " *" : ""}${
+            label: `${t(attrDisplayName(a))}${a.mandatory && !fill ? " *" : ""}${
               fill ? ` (${t(fill)})` : ""
             }`,
           };
@@ -317,7 +321,7 @@ const StepColumns = ({
           },
           ...(stage.dataElements || []).map((d) => ({
             value: `DATA_ELEMENT:${d.id}:${stage.id}`,
-            label: `${d.formName || d.name}${d.compulsory ? " *" : ""}`,
+            label: `${t(d.formName) || t(d.name)}${d.compulsory ? " *" : ""}`,
           })),
         ],
       });
@@ -353,7 +357,7 @@ const StepColumns = ({
     const { sheet, stages, col, samples, duplicate } = row;
     const stageUid = col.target?.stageUid || stages[0]?.id;
     const meta = getTargetMeta(col.target, programMeta, stageUid);
-    const hint = valueTypeHint(meta);
+    const hint = valueTypeHint(meta, t);
     const encoded = encodeTargetValue(col.target);
     const dateField = isDateTarget(col.target, programMeta);
     const isOrg = col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT";
@@ -367,10 +371,10 @@ const StepColumns = ({
         key={`${sheet.sheet}-${col.header}`}
       >
         <div className="im-map-block__label">
-          <span className="im-map-block__field">{col.header}</span>
-          {matched && <span className="im-map-block__match">{matched}</span>}
+          <span className="im-map-block__field">{t(col.header)}</span>
+          {matched && <span className="im-map-block__match">{t(matched)}</span>}
           {usedSheets.length <= 1 && (
-            <span className="im-map-block__sheet">{sheet.sheet}</span>
+            <span className="im-map-block__sheet">{t(sheet.sheet)}</span>
           )}
         </div>
         {samples && (
@@ -392,7 +396,7 @@ const StepColumns = ({
             {...selectMenuProps}
           />
         </div>
-        {hint && <div className="im-map-block__hint mt-2 mb-0">{t(hint)}</div>}
+        {hint && <div className="im-map-block__hint mt-2 mb-0">{hint}</div>}
         {duplicate && (
           <div className="text-danger small mt-2">
             {t("This Variables is mapped more than once on this sheet")}
@@ -440,9 +444,9 @@ const StepColumns = ({
   const renderMandatoryAssignRow = (field, target, choices) => (
     <div className="im-mandatory-row" key={field.id + (field.stageUid || "")}>
       <div className="im-mandatory-row__name">
-        <span>{field.name}</span>
+        <span>{t(field.name)}</span>
         {field.stageName && (
-          <span className="im-mandatory-row__stage">{field.stageName}</span>
+          <span className="im-mandatory-row__stage">{t(field.stageName)}</span>
         )}
         <Badge bg="danger">{t("required")}</Badge>
       </div>
@@ -523,7 +527,7 @@ const StepColumns = ({
               <li key={`${h.sheet}-${h.stageUid}`}>{t(h.message)}</li>
             ))}
           </ul>
-        </Alert>
+        </Alert>    
       )}
 
       {hasMandatoryGaps && (
