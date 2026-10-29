@@ -145,12 +145,13 @@ const StepValues = ({
     return (
       <div className="im-map-block" key={`${row.sheet}-${row.column.header}`}>
         <div className="im-map-block__label">
-          <span className="im-map-block__field">{row.column.header}</span>
+          {/*<span className="im-map-block__field">{t(row.column.header)}</span>*/}
+          <span className="im-map-block__field">{t(row.meta?.formName || row.meta?.name || row.meta?.label)} {row.meta?.mandatory || row.meta?.compulsory ? " *" : ""}</span>
           <span className="im-map-block__target">
-            {t("maps to")} {targetLabel}
+            {t("maps to")} {t(targetLabel)}
           </span>
           {!sheetNames && row.sheet && (
-            <span className="im-map-block__sheet">{row.sheet}</span>
+            <span className="im-map-block__sheet">{t(row.sheet)}</span>
           )}
         </div>
         {row.moreValues && (
@@ -175,7 +176,7 @@ const StepValues = ({
                       code;
               return (
                 <div className="im-map-pair im-map-pair--done" key={`${row.column.header}-${value}`}>
-                  <span className="im-map-pair__from">{String(value)}</span>
+                  <span className="im-map-pair__from">{t(String(value))}</span>
                   <span className="im-map-pair__to">{optName}</span>
                 </div>
               );
@@ -189,8 +190,8 @@ const StepValues = ({
                     { value: "false", label: t("No") },
                   ]
                 : options.map((opt) => ({
-                    value: optionStoredValue(opt),
-                    label: opt.name || optionStoredValue(opt),
+                    value: opt.code,
+                    label: t(opt.name),
                   }))),
             ];
             const current = selectValue(valueMap, value);
@@ -203,7 +204,7 @@ const StepValues = ({
                 {...(needsChoice ? { "data-im-invalid": "true" } : {})}
               >
                 <label className="im-map-pair__from">
-                  {value === "" || value == null ? t("(blank)") : String(value)}
+                  {value === "" || value == null ? t("(blank)") : t(String(value))}
                 </label>
                 <Select
                   className="im-column-select"
@@ -236,7 +237,7 @@ const StepValues = ({
     groupRowsBySheet(list).map((group) => (
       <div className="im-sheet-group" key={group.sheetName || "sheet"}>
         {sheetNames && (
-          <h6 className="im-sheet-group__title">{group.sheetName}</h6>
+          <h6 className="im-sheet-group__title">{t(group.sheetName)}</h6>
         )}
         <div className="im-two-col">
           {group.rows.map((row) => renderMappingBlock(row, editable))}
@@ -335,11 +336,11 @@ const StepValues = ({
               <ul className="mb-0">
                 {noSamples.map((row) => (
                   <li key={`${row.sheet}-${row.column.header}`}>
-                    <strong>{row.column.header}</strong>
+                    <strong>{t(row.column.header)}</strong>
                     <span className="text-muted">
                       {" "}
-                      → {row.meta?.formName || row.meta?.name || row.meta?.label}
-                      {row.sheet ? ` · ${row.sheet}` : ""}
+                      → {t(row.meta?.formName) || t(row.meta?.name) || t(row.meta?.label)}
+                      {row.sheet ? ` · ${t(row.sheet)}` : ""}
                     </span>
                   </li>
                 ))}

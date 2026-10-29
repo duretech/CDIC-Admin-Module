@@ -24,7 +24,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     () =>
       formStagesForMapping(programMeta).map((stage) => ({
         value: stage.id,
-        label: stage.name,
+        label: `${t(stage.name)}${stage.repeatable ? ` (${t("repeatable")})` : ""}`,
       })),
     [programMeta]
   );
@@ -112,7 +112,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
       return (
         <div className="im-sheet-quiet-row" key={sheet.sheet}>
           <div>
-            <strong>{sheet.sheet}</strong>
+            <strong>{t(sheet.sheet)}</strong>
             <span className="text-muted">
               {" "}
               · {dataRows} {dataRows === 1 ? t("row") : t("rows")}
@@ -141,7 +141,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     return (
       <div className="im-map-block im-map-block--sheet" key={sheet.sheet}>
         <div className="im-map-block__label">
-          <span className="im-map-block__field">{sheet.sheet}</span>
+          <span className="im-map-block__field">{t(sheet.sheet)}</span>
           <span className="im-map-block__target">
             {dataRows} {dataRows === 1 ? t("data row") : t("data rows")}
           </span>
@@ -154,7 +154,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
             <span className="im-map-block__match">{t("Registration")}</span>
           )}
           {stageNames.length > 0 && (
-            <span className="im-map-block__match">{stageNames.join(", ")}</span>
+            <span className="im-map-block__match">{t(stageNames.join(", "))}</span>
           )}
         </div>
 
