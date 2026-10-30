@@ -151,7 +151,7 @@ const StepValidate = ({
       ) : (
         <Alert variant="info" className="mb-3">
           {t("Org units are taken from column")}{" "}
-          <strong>{orgColumnHeader || t("Org unit")}</strong>.
+          <strong>{t(orgColumnHeader) || t("Org unit")}</strong>.
         </Alert>
       )}
 
@@ -237,10 +237,10 @@ const StepValidate = ({
                 isSearchable
                 isClearable
                 placeholder={t("All sheets")}
-                options={sheets.map((s) => ({ value: s, label: s }))}
+                options={sheets.map((s) => ({ value: s, label: t(s) }))}
                 value={
                   sheetFilter
-                    ? { value: sheetFilter, label: sheetFilter }
+                    ? { value: sheetFilter, label: t(sheetFilter) }
                     : null
                 }
                 onChange={(opt) => setSheetFilter(opt?.value || "")}
@@ -300,15 +300,15 @@ const StepValidate = ({
                 )}
                 {rows.map((err, index) => (
                   <tr key={`${err.sheet}-${err.row}-${index}`}>
-                    <td>{err.sheet || "—"}</td>
-                    <td>{err.row ?? "—"}</td>
-                    <td>{err.columnLabel || err.column || "—"}</td>
+                    <td>{t(err.sheet) || "—"}</td>
+                    <td>{t(err.row) ?? "—"}</td>
+                    <td>{t(err.columnLabel) || t(err.column) || "—"}</td>
                     <td>
                       {err.value === "" || err.value == null
                         ? "—"
-                        : String(err.value)}
+                        : t(String(err.value))}
                     </td>
-                    <td>{err.message || "—"}</td>
+                    <td>{t(err.message) || "—"}</td>
                   </tr>
                 ))}
               </tbody>

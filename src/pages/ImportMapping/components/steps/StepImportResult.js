@@ -168,10 +168,10 @@ const StepImportResult = ({
               const row = dhis2[type] || {};
               return (
                 <tr key={type}>
-                  <td>{label}</td>
+                  <td>{t(label)}</td>
                   <td>{row.created ?? 0}</td>
                   <td>{row.updated ?? 0}</td>
-                  <td>{row.ignored ?? 0}</td>
+                  <td>{t(row.ignored) ?? 0}</td>
                 </tr>
               );
             })}
@@ -240,13 +240,13 @@ const StepImportResult = ({
             )}
             {rows.map((err, index) => (
               <tr key={`${err.sheet}-${err.row}-${index}`}>
-                <td>{err.sheet || "—"}</td>
-                <td>{err.row ?? "—"}</td>
-                <td>{err.columnLabel || err.column || "—"}</td>
+                <td>{t(err.sheet) || "—"}</td>
+                <td>{t(err.row) ?? "—"}</td>
+                <td>{t(err.columnLabel) || t(err.column) || "—"}</td>
                 <td>
-                  {err.value === "" || err.value == null ? "—" : String(err.value)}
+                  {err.value === "" || err.value == null ? "—" : t(String(err.value))}
                 </td>
-                <td>{err.message || "—"}</td>
+                <td>{t(err.message) || "—"}</td>
               </tr>
             ))}
           </tbody>
