@@ -4,25 +4,45 @@ import Select from "react-select";
 import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveTranslation";
 import {
   columnsNeedingValues,
+  expandValueMapAliases,
   focusFirstValidationIssue,
+  normalizeValueMapKey,
   optionStoredValue,
   suggestValueMapEntry,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
 
-const selectValue = (valueMap, fileValue) => {
-  if (valueMap[fileValue] === undefined) return "__unset__";
-  if (valueMap[fileValue] === "") return "__skip__";
-  return valueMap[fileValue];
+const lookupMapped = (valueMap, fileValue) => {
+  if (!valueMap) return undefined;
+  if (valueMap[fileValue] !== undefined) return valueMap[fileValue];
+  const normalized = normalizeValueMapKey(fileValue);
+  if (normalized !== fileValue && valueMap[normalized] !== undefined) {
+    return valueMap[normalized];
+  }
+  if (normalized.startsWith("+") && valueMap[normalized.slice(1)] !== undefined) {
+    return valueMap[normalized.slice(1)];
+  }
+  if (/^\d+$/.test(normalized) && valueMap[`+${normalized}`] !== undefined) {
+    return valueMap[`+${normalized}`];
+  }
+  return undefined;
 };
 
-const isMappedValue = (valueMap, fileValue) => valueMap[fileValue] !== undefined;
+const selectValue = (valueMap, fileValue) => {
+  const mapped = lookupMapped(valueMap, fileValue);
+  if (mapped === undefined) return "__unset__";
+  if (mapped === "") return "__skip__";
+  return mapped;
+};
+
+const isMappedValue = (valueMap, fileValue) =>
+  lookupMapped(valueMap, fileValue) !== undefined;
 
 const columnNeedsAction = (row) => {
   const values = row.distinctValues || [];
   if (!values.length) return false;
   const valueMap = row.column.valueMap || {};
-  return values.some((v) => valueMap[v] === undefined);
+  return values.some((v) => lookupMapped(valueMap, v) === undefined);
 };
 
 const StepValues = ({
@@ -53,24 +73,18 @@ const StepValues = ({
         const valueMap = { ...(col.valueMap || {}) };
         let localChanged = false;
         need.distinctValues.forEach((value) => {
-          if (valueMap[value] !== undefined) return;
+          if (lookupMapped(valueMap, value) !== undefined) return;
           const suggested = suggestValueMapEntry(value, need.meta);
           if (suggested !== undefined) {
+            const key = normalizeValueMapKey(value) || String(value ?? "");
             valueMap[value] = suggested;
-            // Alias +/- phone-style values so validate matches either form.
-            const raw = String(value ?? "");
-            if (raw.startsWith("+")) {
-              const stripped = raw.slice(1);
-              if (valueMap[stripped] === undefined) valueMap[stripped] = suggested;
-            } else if (/^\d/.test(raw) && valueMap[`+${raw}`] === undefined) {
-              valueMap[`+${raw}`] = suggested;
-            }
+            valueMap[key] = suggested;
             localChanged = true;
           }
         });
         if (!localChanged) return col;
         changed = true;
-        return { ...col, valueMap };
+        return { ...col, valueMap: expandValueMapAliases(valueMap) };
       });
       return { ...sheet, columns };
     });
@@ -102,9 +116,16 @@ const StepValues = ({
         ...sheet,
         columns: (sheet.columns || []).map((col) => {
           if (col.header !== header) return col;
-          const valueMap = { ...(col.valueMap || {}) };
-          if (mapped === undefined) delete valueMap[fileValue];
-          else valueMap[fileValue] = mapped;
+          let valueMap = { ...(col.valueMap || {}) };
+          const key = normalizeValueMapKey(fileValue) || String(fileValue ?? "");
+          if (mapped === undefined) {
+            delete valueMap[fileValue];
+            delete valueMap[key];
+          } else {
+            valueMap[fileValue] = mapped;
+            valueMap[key] = mapped;
+            valueMap = expandValueMapAliases(valueMap);
+          }
           return { ...col, valueMap };
         }),
       };
@@ -196,7 +217,7 @@ const StepValues = ({
             ];
             const current = selectValue(valueMap, value);
             const selected = valueOptions.find((o) => o.value === current) || valueOptions[0];
-            const needsChoice = valueMap[value] === undefined;
+            const needsChoice = lookupMapped(valueMap, value) === undefined;
             return (
               <div
                 className={`im-map-pair${needsChoice ? " im-map-pair--needs" : ""}`}

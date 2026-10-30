@@ -908,6 +908,47 @@ export const columnsNeedingValues = (template, programMeta, inspect) => {
   return rows;
 };
 
+/**
+ * Normalize Excel option / Prefix cell text for valueMap keys.
+ * Handles spaces, +prefix, and numeric cells like 251 / 251.0.
+ */
+export const normalizeValueMapKey = (value) => {
+  let raw = String(value ?? "").trim();
+  if (!raw) return "";
+  // Excel often stores numbers as 251 or "251.0"
+  if (/^[+-]?\d+(\.0+)?$/.test(raw)) {
+    raw = String(parseInt(raw, 10));
+  }
+  return raw;
+};
+
+/** Ensure valueMap keys cover +prefix / plain-digit / trimmed variants Excel may send. */
+export const expandValueMapAliases = (valueMap) => {
+  if (!valueMap || typeof valueMap !== "object") return valueMap || {};
+  const next = { ...valueMap };
+  const add = (key, mapped) => {
+    if (key === "" || next[key] !== undefined) return;
+    next[key] = mapped;
+  };
+  Object.keys(valueMap).forEach((key) => {
+    const mapped = valueMap[key];
+    if (mapped === undefined) return;
+    const raw = String(key);
+    const trimmed = raw.trim();
+    const normalized = normalizeValueMapKey(raw);
+    add(trimmed, mapped);
+    add(normalized, mapped);
+    if (normalized.startsWith("+")) {
+      add(normalized.slice(1), mapped);
+    } else if (/^\d+$/.test(normalized)) {
+      add(`+${normalized}`, mapped);
+    }
+    // Also alias original without spaces / NBSP
+    add(raw.replace(/\u00a0/g, " ").trim(), mapped);
+  });
+  return next;
+};
+
 export const templateForSave = (template) => {
   const normalized = ensureTemplateDefaults(template);
   const body = JSON.parse(JSON.stringify(normalized));
@@ -924,6 +965,10 @@ export const templateForSave = (template) => {
     delete next.include;
     next.registration = Boolean(next.registration);
     next.stages = Array.isArray(next.stages) ? next.stages.filter(Boolean) : [];
+    next.columns = (next.columns || []).map((col) => {
+      if (!col?.valueMap || !Object.keys(col.valueMap).length) return col;
+      return { ...col, valueMap: expandValueMapAliases(col.valueMap) };
+    });
     return next;
   });
   if (body.orgUnitSource !== "SELECTED" && body.defaults) {
@@ -933,6 +978,40 @@ export const templateForSave = (template) => {
     body.patientIdentity = { type: "ROW_KEY" };
   }
   return body;
+};
+
+/**
+ * After save, API may omit column valueMaps. Keep the mappings the user just set.
+ */
+export const mergeSavedTemplateValueMaps = (saved, previous) => {
+  const next = ensureTemplateDefaults(saved);
+  const prevSheets = previous?.sheets || [];
+  next.sheets = (next.sheets || []).map((sheet) => {
+    const prevSheet = prevSheets.find(
+      (s) => normalizeSheetName(s.sheet) === normalizeSheetName(sheet.sheet)
+    );
+    if (!prevSheet) return sheet;
+    return {
+      ...sheet,
+      columns: (sheet.columns || []).map((col) => {
+        const hasMap = col.valueMap && Object.keys(col.valueMap).length > 0;
+        if (hasMap) return col;
+        const prevCol = (prevSheet.columns || []).find(
+          (c) =>
+            String(c.header || "").toLowerCase() ===
+            String(col.header || "").toLowerCase()
+        );
+        if (prevCol?.valueMap && Object.keys(prevCol.valueMap).length) {
+          return {
+            ...col,
+            valueMap: expandValueMapAliases(prevCol.valueMap),
+          };
+        }
+        return col;
+      }),
+    };
+  });
+  return next;
 };
 
 /** Scroll/focus the first validation issue on the current wizard step. */

@@ -19,6 +19,7 @@ import {
   emptyTemplate,
   ensureTemplateDefaults,
   isImportMappingAdmin,
+  mergeSavedTemplateValueMaps,
   mergeSuggestOntoInspect,
   readUserProgramUid,
   templateForSave,
@@ -295,7 +296,11 @@ const ImportMapping = () => {
 
       const result = await validateImport(
         withOrgUnitPayload(
-          { templateKey: key, fileId: state.fileId },
+          {
+            templateKey: key,
+            template: templateForSave(template),
+            fileId: state.fileId,
+          },
           template,
           selectedOrgUnit
         )
@@ -318,10 +323,13 @@ const ImportMapping = () => {
     return result;
   };
 
+  /** Always include the current template body so Prefix/Gender valueMaps are applied. */
   const buildValidatePayload = () => {
-    const base = state.templateKey
-      ? { templateKey: state.templateKey, fileId: state.fileId }
-      : { template: templateForSave(state.template), fileId: state.fileId };
+    const base = {
+      fileId: state.fileId,
+      template: templateForSave(state.template),
+    };
+    if (state.templateKey) base.templateKey = state.templateKey;
     return withOrgUnitPayload(base, state.template, state.selectedOrgUnit);
   };
 
@@ -383,7 +391,7 @@ const ImportMapping = () => {
         delete body.key;
         saved = await createTemplate(body);
       }
-      const nextTemplate = ensureTemplateDefaults(saved);
+      const nextTemplate = mergeSavedTemplateValueMaps(saved, state.template);
       const selectedOrgUnit =
         state.selectedOrgUnit || nextTemplate.defaults?.orgUnit || "";
       setPartial({
@@ -401,7 +409,11 @@ const ImportMapping = () => {
 
       await runValidate(
         withOrgUnitPayload(
-          { templateKey: saved.key, fileId: state.fileId },
+          {
+            templateKey: saved.key,
+            template: templateForSave(nextTemplate),
+            fileId: state.fileId,
+          },
           nextTemplate,
           selectedOrgUnit
         )
@@ -429,23 +441,15 @@ const ImportMapping = () => {
           },
         };
       }
-      const payload = state.templateKey
-        ? withOrgUnitPayload(
-            {
-              templateKey: state.templateKey,
-              fileId: state.fileId,
-            },
-            state.template,
-            state.selectedOrgUnit
-          )
-        : withOrgUnitPayload(
-            {
-              template: templateForSave(state.template),
-              fileId: state.fileId,
-            },
-            state.template,
-            state.selectedOrgUnit
-          );
+      const payload = withOrgUnitPayload(
+        {
+          fileId: state.fileId,
+          template: templateForSave(state.template),
+          ...(state.templateKey ? { templateKey: state.templateKey } : {}),
+        },
+        state.template,
+        state.selectedOrgUnit
+      );
       const result = await runImport(payload);
       setPartial({ importResult: result, progressMessage: "" });
       // Drop the blocking overlay before SweetAlert so the dialog is visible.
