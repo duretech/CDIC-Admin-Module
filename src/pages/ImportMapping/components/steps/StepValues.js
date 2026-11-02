@@ -5,6 +5,7 @@ import useCaseInsensitiveTranslation from "../../../../hooks/useCaseInsensitiveT
 import {
   columnsNeedingValues,
   expandValueMapAliases,
+  fieldDisplayLabel,
   focusFirstValidationIssue,
   normalizeValueMapKey,
   optionStoredValue,
@@ -61,6 +62,7 @@ const StepValues = ({
   );
   const [showDone, setShowDone] = useState(false);
   const [showNoSamples, setShowNoSamples] = useState(false);
+  const [collapsedStages, setCollapsedStages] = useState({});
 
   useEffect(() => {
     let changed = false;
@@ -142,18 +144,34 @@ const StepValues = ({
     return `${t("Every value found in the file is mapped")} (${done.length} ${columnLabel}). ${tail}`;
   };
 
-  const groupRowsBySheet = (list) => {
-    const groups = [];
-    const indexBySheet = new Map();
+  const groupRowsBySheetAndStage = (list) => {
+    const sheetGroups = [];
+    const sheetIndex = new Map();
     list.forEach((row) => {
-      const name = row.sheet || "";
-      if (!indexBySheet.has(name)) {
-        indexBySheet.set(name, groups.length);
-        groups.push({ sheetName: name, rows: [] });
+      const sheetName = row.sheet || "";
+      if (!sheetIndex.has(sheetName)) {
+        sheetIndex.set(sheetName, sheetGroups.length);
+        sheetGroups.push({ sheetName, stages: [] });
       }
-      groups[indexBySheet.get(name)].rows.push(row);
+      const sheetGroup = sheetGroups[sheetIndex.get(sheetName)];
+      const stageKey = row.stageUid || row.stageName || "__registration__";
+      const stageLabel =
+        row.stageName ||
+        (row.column?.target?.type === "ATTRIBUTE"
+          ? t("Registration / attributes")
+          : t("Fields"));
+      let stageGroup = sheetGroup.stages.find((s) => s.stageKey === stageKey);
+      if (!stageGroup) {
+        stageGroup = { stageKey, stageLabel, rows: [] };
+        sheetGroup.stages.push(stageGroup);
+      }
+      stageGroup.rows.push(row);
     });
-    return groups;
+    return sheetGroups;
+  };
+
+  const toggleStage = (collapseKey) => {
+    setCollapsedStages((prev) => ({ ...prev, [collapseKey]: !prev[collapseKey] }));
   };
 
   const renderMappingBlock = (row, editable) => {
@@ -161,18 +179,22 @@ const StepValues = ({
       row.meta?.valueType === "BOOLEAN" || row.meta?.valueType === "TRUE_ONLY";
     const options = row.meta?.optionSet?.options || [];
     const valueMap = row.column.valueMap || {};
-    const targetLabel = row.meta?.formName || row.meta?.name || row.meta?.label || t("Target");
+    const targetLabel = fieldDisplayLabel(row.meta) || t("Target");
 
     return (
-      <div className="im-map-block" key={`${row.sheet}-${row.column.header}`}>
+      <div
+        className="im-map-block"
+        key={`${row.sheet}-${row.column.header}-${row.meta?.id || ""}`}
+      >
         <div className="im-map-block__label">
-          {/*<span className="im-map-block__field">{t(row.column.header)}</span>*/}
-          <span className="im-map-block__field">{t(row.meta?.formName || row.meta?.name || row.meta?.label)} {row.meta?.mandatory || row.meta?.compulsory ? " *" : ""}</span>
+          <span className="im-map-block__field">
+            {targetLabel}
+          </span>
           <span className="im-map-block__target">
-            {t("maps to")} {t(targetLabel)}
+            {t("Excel column")}: {row.column.header}
           </span>
           {!sheetNames && row.sheet && (
-            <span className="im-map-block__sheet">{t(row.sheet)}</span>
+            <span className="im-map-block__sheet">{row.sheet}</span>
           )}
         </div>
         {row.moreValues && (
@@ -214,8 +236,8 @@ const StepValues = ({
                     { value: "false", label: t("No") },
                   ]
                 : options.map((opt) => ({
-                    value: opt.code,
-                    label: t(opt.name),
+                    value: optionStoredValue(opt),
+                    label: opt.name || optionStoredValue(opt),
                   }))),
             ];
             const current = selectValue(valueMap, value);
@@ -258,14 +280,38 @@ const StepValues = ({
   };
 
   const renderGrouped = (list, editable) =>
-    groupRowsBySheet(list).map((group) => (
-      <div className="im-sheet-group" key={group.sheetName || "sheet"}>
+    groupRowsBySheetAndStage(list).map((sheetGroup) => (
+      <div className="im-sheet-group" key={sheetGroup.sheetName || "sheet"}>
         {sheetNames && (
-          <h6 className="im-sheet-group__title">{t(group.sheetName)}</h6>
+          <h6 className="im-sheet-group__title">{sheetGroup.sheetName}</h6>
         )}
-        <div className="im-two-col">
-          {group.rows.map((row) => renderMappingBlock(row, editable))}
-        </div>
+        {sheetGroup.stages.map((stageGroup) => {
+          const collapseKey = `${sheetGroup.sheetName}::${stageGroup.stageKey}`;
+          const collapsed = Boolean(collapsedStages[collapseKey]);
+          return (
+            <div className="im-stage-group" key={collapseKey}>
+              <button
+                type="button"
+                className="im-stage-group__toggle"
+                onClick={() => toggleStage(collapseKey)}
+                aria-expanded={!collapsed}
+              >
+                <span className="im-stage-group__chevron" aria-hidden>
+                  {collapsed ? "▸" : "▾"}
+                </span>
+                <span className="im-stage-group__name">{stageGroup.stageLabel}</span>
+                <span className="im-stage-group__count">
+                  ({stageGroup.rows.length})
+                </span>
+              </button>
+              {!collapsed && (
+                <div className="im-two-col">
+                  {stageGroup.rows.map((row) => renderMappingBlock(row, editable))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     ));
 
@@ -360,11 +406,11 @@ const StepValues = ({
               <ul className="mb-0">
                 {noSamples.map((row) => (
                   <li key={`${row.sheet}-${row.column.header}`}>
-                    <strong>{t(row.column.header)}</strong>
+                    <strong>{fieldDisplayLabel(row.meta) || row.column.header}</strong>
                     <span className="text-muted">
                       {" "}
-                      → {t(row.meta?.formName) || t(row.meta?.name) || t(row.meta?.label)}
-                      {row.sheet ? ` · ${t(row.sheet)}` : ""}
+                      ← {row.column.header}
+                      {row.sheet ? ` · ${row.sheet}` : ""}
                     </span>
                   </li>
                 ))}

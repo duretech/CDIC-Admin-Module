@@ -24,7 +24,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     () =>
       formStagesForMapping(programMeta).map((stage) => ({
         value: stage.id,
-        label: `${t(stage.name)}${stage.repeatable ? ` (${t("repeatable")})` : ""}`,
+        label: stage.name || stage.displayName || stage.id,
       })),
     [programMeta]
   );

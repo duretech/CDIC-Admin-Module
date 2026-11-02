@@ -293,21 +293,34 @@ const StepSettings = ({
         <Form.Check
           type="radio"
           name="orgUnitSource"
-          id="org-source-selected"
-          disabled={busy}
-          label={t("Select the org unit when uploading")}
-          checked={orgUnitSource === "SELECTED"}
-          onChange={() => setOrgUnitSource("SELECTED")}
-        />
-        <Form.Check
-          type="radio"
-          name="orgUnitSource"
           id="org-source-column"
           disabled={busy}
           label={t("Take it from a column in the sheet")}
           checked={orgUnitSource === "COLUMN"}
           onChange={() => setOrgUnitSource("COLUMN")}
         />
+        <Form.Check
+          type="radio"
+          name="orgUnitSource"
+          id="org-source-selected"
+          disabled={busy}
+          label={t("Select the org unit when uploading")}
+          checked={orgUnitSource === "SELECTED"}
+          onChange={() => setOrgUnitSource("SELECTED")}
+        />
+        {orgUnitSource === "COLUMN" && (
+          <Alert variant={columnHint ? "info" : "secondary"} className="mt-2 mb-0">
+            {t("Map a column to Org unit in the Columns step.")}
+            {findOrgUnitMappings(template).length > 0 && (
+              <div className="mt-1 small">
+                {t("Currently mapped")}:{" "}
+                {findOrgUnitMappings(template)
+                  .map((m) => `'${t(m.header)}' (${t(m.sheet)})`)
+                  .join(", ")}
+              </div>
+            )}
+          </Alert>
+        )}
         {orgUnitSource === "SELECTED" && (
           <div className="mt-2">
             <OrgUnitPicker
@@ -327,19 +340,6 @@ const StepSettings = ({
               {t("You can still change the org unit for each upload on the dry run step.")}
             </Form.Text>
           </div>
-        )}
-        {orgUnitSource === "COLUMN" && (
-          <Alert variant={columnHint ? "info" : "secondary"} className="mt-2 mb-0">
-            {t("Map a column to Org unit in the Columns step.")}
-            {findOrgUnitMappings(template).length > 0 && (
-              <div className="mt-1 small">
-                {t("Currently mapped")}:{" "}
-                {findOrgUnitMappings(template)
-                  .map((m) => `'${t(m.header)}' (${t(m.sheet)})`)
-                  .join(", ")}
-              </div>
-            )}
-          </Alert>
         )}
       </Form.Group>
 
