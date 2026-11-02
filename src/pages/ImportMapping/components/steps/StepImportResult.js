@@ -7,9 +7,6 @@ import {
   filterImportErrors,
   formatGeneratedValuesSummary,
   formatOrgUnitResult,
-  normalizeImportErrorRow,
-  resolveErrorColumn,
-  simplifyImportErrorMessage,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
@@ -32,17 +29,10 @@ const StepImportResult = ({
 }) => {
   const { t } = useCaseInsensitiveTranslation();
   const [sheetFilter, setSheetFilter] = useState("");
+  const [showDhis2, setShowDhis2] = useState(false);
 
   const visibleErrors = useMemo(
-    () =>
-      filterImportErrors(result?.errors || [], programMeta, template).map((err) => {
-        const normalized = normalizeImportErrorRow(err);
-        return {
-          ...normalized,
-          message: simplifyImportErrorMessage(normalized.message, programMeta),
-          columnLabel: resolveErrorColumn(normalized.column, programMeta),
-        };
-      }),
+    () => filterImportErrors(result?.errors || [], programMeta, template),
     [result, programMeta, template]
   );
   const ignoredGeneratedCount = useMemo(
@@ -78,7 +68,7 @@ const StepImportResult = ({
           onClose={onClearError}
         />
         <div className="im-step__actions">
-          <Button className="nextbtn" disabled={busy} onClick={onNewImport}>
+          <Button className="nextbtn im-btn-field" disabled={busy} onClick={onNewImport}>
             {t("New import")}
           </Button>
         </div>
@@ -92,6 +82,7 @@ const StepImportResult = ({
   const truncated =
     typeof result.errorCount === "number" &&
     result.errorCount > (result.errors || []).length;
+  const errorFileHref = result.onlyErrorFileUrl || result.errorFileUrl || null;
 
   return (
     <div className="im-step">
@@ -148,36 +139,48 @@ const StepImportResult = ({
         </div>
       </div>
 
-      <h6 className="mt-3">{t("DHIS2 counts")}</h6>
-      <div className="table-responsive mb-3">
-        <Table size="sm" bordered className="mb-0">
-          <thead>
-            <tr>
-              <th>{t("Type")}</th>
-              <th>{t("Created")}</th>
-              <th>{t("Updated")}</th>
-              <th>{t("Ignored")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              ["TRACKED_ENTITY", t("Patients")],
-              ["ENROLLMENT", t("Enrollments")],
-              ["EVENT", t("Events")],
-            ].map(([type, label]) => {
-              const row = dhis2[type] || {};
-              return (
-                <tr key={type}>
-                  <td>{t(label)}</td>
-                  <td>{row.created ?? 0}</td>
-                  <td>{row.updated ?? 0}</td>
-                  <td>{t(row.ignored) ?? 0}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
-      </div>
+      {dhis2 && Object.keys(dhis2).length > 0 && (
+        <div className="mt-3 mb-3">
+          <button
+            type="button"
+            className="im-map-toggle"
+            onClick={() => setShowDhis2((v) => !v)}
+          >
+            {showDhis2 ? t("Hide") : t("Show")} {t("DHIS2 details")}
+          </button>
+          {showDhis2 && (
+            <div className="table-responsive mt-2">
+              <Table size="sm" bordered className="mb-0">
+                <thead>
+                  <tr>
+                    <th>{t("Type")}</th>
+                    <th>{t("Created")}</th>
+                    <th>{t("Updated")}</th>
+                    <th>{t("Ignored")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ["TRACKED_ENTITY", t("Patients")],
+                    ["ENROLLMENT", t("Enrollments")],
+                    ["EVENT", t("Events")],
+                  ].map(([type, label]) => {
+                    const row = dhis2[type] || {};
+                    return (
+                      <tr key={type}>
+                        <td>{label}</td>
+                        <td>{row.created ?? 0}</td>
+                        <td>{row.updated ?? 0}</td>
+                        <td>{row.ignored ?? 0}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </Table>
+            </div>
+          )}
+        </div>
+      )}
 
       {result.dataset && <DatasetPanel dataset={result.dataset} />}
 
@@ -201,10 +204,20 @@ const StepImportResult = ({
             }}
           />
         </Form.Group>
-        {result.errorFileUrl && (
+        {result.responseFileUrl && (
           <a
-            className="btn btn-outline-secondary btn-sm"
-            href={result.errorFileUrl}
+            className="btn btn-outline-secondary btn-sm im-btn-field"
+            href={result.responseFileUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Download response file")}
+          </a>
+        )}
+        {errorFileHref && (
+          <a
+            className="btn btn-outline-secondary btn-sm im-btn-field"
+            href={errorFileHref}
             target="_blank"
             rel="noreferrer"
           >
@@ -241,7 +254,7 @@ const StepImportResult = ({
             {rows.map((err, index) => (
               <tr key={`${err.sheet}-${err.row}-${index}`}>
                 <td>{t(err.sheet) || "—"}</td>
-                <td>{t(err.row) ?? "—"}</td>
+                <td>{err.row ?? "—"}</td>
                 <td>{t(err.columnLabel) || t(err.column) || "—"}</td>
                 <td>
                   {err.value === "" || err.value == null ? "—" : t(String(err.value))}
@@ -254,7 +267,7 @@ const StepImportResult = ({
       </div>
 
       <div className="im-step__actions">
-        <Button className="nextbtn" disabled={busy} onClick={onNewImport}>
+        <Button className="nextbtn im-btn-field" disabled={busy} onClick={onNewImport}>
           {t("New import")}
         </Button>
       </div>

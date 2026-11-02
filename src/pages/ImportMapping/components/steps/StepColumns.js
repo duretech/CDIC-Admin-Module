@@ -7,12 +7,16 @@ import {
   attributeFillBadge,
   decodeTargetValue,
   encodeTargetValue,
+  cleanDisplayLabel,
+  fieldDisplayLabel,
   findInspectSheet,
   focusFirstValidationIssue,
+  formStagesForMapping,
   getTargetMeta,
   isDateTarget,
   isPatientIdLinkRequired,
   isSheetUsed,
+  mappedTargetKeys,
   sheetStageUids,
   showNoLinkColumnHint,
   targetKey,
@@ -22,7 +26,7 @@ import {
   validateColumnsStep,
   valueTypeHint,
 } from "../../importMappingUtils";
-import { selectMenuProps } from "../../selectMenuProps";
+import { afterSelectClose, selectMenuProps } from "../../selectMenuProps";
 
 const confidenceLabel = (confidence, t) => {
   if (confidence === "UID") return t("Matched by id");
@@ -45,12 +49,17 @@ const systemLabel = (programMeta, field, t) => {
   return t(label);
 };
 
-const columnOptionValue = (sheetName, header) =>
-  `${sheetName}\u0001${header}`;
+const columnOptionValue = (sheetName, header, columnIndex) =>
+  `${sheetName}\u0001${header}\u0001${columnIndex}`;
 
 const parseColumnOptionValue = (value) => {
-  const [sheetName, header] = String(value || "").split("\u0001");
-  return { sheetName, header };
+  const [sheetName, header, indexPart] = String(value || "").split("\u0001");
+  const columnIndex = Number(indexPart);
+  return {
+    sheetName,
+    header,
+    columnIndex: Number.isFinite(columnIndex) ? columnIndex : null,
+  };
 };
 
 const findSelectOption = (options, value) => {
@@ -104,11 +113,16 @@ const StepColumns = ({
         const key = targetKey(c.target);
         if (key !== "IGNORE") counts[key] = (counts[key] || 0) + 1;
       });
-      (sheet.columns || []).forEach((col) => {
-        const inspectCol = (inspectSheet?.columns || []).find((c) => c.header === col.header);
+      (sheet.columns || []).forEach((col, columnIndex) => {
+        const inspectCol =
+          (inspectSheet?.columns || []).find(
+            (c) => c.index != null && col.index != null && c.index === col.index
+          ) ||
+          (inspectSheet?.columns || []).find((c) => c.header === col.header);
         const mapped = col.target && col.target.type !== "IGNORE";
         rows.push({
           sheet,
+          columnIndex,
           stages,
           col,
           inspectCol,
@@ -150,26 +164,27 @@ const StepColumns = ({
   const columnChoices = useMemo(
     () =>
       ignoredRows.map((row) => ({
-        value: columnOptionValue(row.sheet.sheet, row.col.header),
+        value: columnOptionValue(row.sheet.sheet, row.col.header, row.columnIndex),
         label:
           usedSheets.length > 1
-            ? `${t(row.col.header)} (${t(row.sheet.sheet)})`
-            : t(row.col.header),
+            ? `${t(cleanDisplayLabel(row.col.header))} (${t(row.sheet.sheet)})`
+            : t(cleanDisplayLabel(row.col.header)),
         samples: row.samples,
         sheetName: row.sheet.sheet,
         header: row.col.header,
+        columnIndex: row.columnIndex,
         stages: sheetStageUids(row.sheet),
       })),
-    [ignoredRows, usedSheets.length]
+    [ignoredRows, usedSheets.length, t]
   );
 
-  const updateColumn = (sheetName, header, nextCol) => {
+  const updateColumn = (sheetName, columnIndex, nextCol) => {
     const sheets = (template.sheets || []).map((sheet) => {
       if (sheet.sheet !== sheetName) return sheet;
       return {
         ...sheet,
-        columns: (sheet.columns || []).map((col) =>
-          col.header === header ? nextCol : col
+        columns: (sheet.columns || []).map((col, i) =>
+          i === columnIndex ? nextCol : col
         ),
       };
     });
@@ -179,27 +194,39 @@ const StepColumns = ({
   const applyTarget = (row, value) => {
     const target = decodeTargetValue(value);
     const next = { ...row.col, target };
-    if (!(target.type === "SYSTEM" && target.field === "ORG_UNIT")) {
+    if (target.type === "IGNORE") {
+      delete next.valueMap;
       delete next.matchBy;
-    } else if (!next.matchBy) {
-      next.matchBy = "AUTO";
-    }
-    if (!isDateTarget(target, programMeta)) {
       delete next.dateFormat;
+      next.confidence = "NONE";
+      // Card moves from mapped → ignored; expand so the change is visible.
+      setShowOtherUnmapped(true);
+      setShowIgnored(true);
+    } else {
+      if (!(target.type === "SYSTEM" && target.field === "ORG_UNIT")) {
+        delete next.matchBy;
+      } else if (!next.matchBy) {
+        next.matchBy = "AUTO";
+      }
+      if (!isDateTarget(target, programMeta)) {
+        delete next.dateFormat;
+      }
     }
-    updateColumn(row.sheet.sheet, row.col.header, next);
+    updateColumn(row.sheet.sheet, row.columnIndex, next);
   };
 
   const assignMandatoryField = (target, optionValue) => {
     if (!optionValue) return;
-    const { sheetName, header } = parseColumnOptionValue(optionValue);
-    if (!sheetName || !header) return;
+    const { sheetName, header, columnIndex } = parseColumnOptionValue(optionValue);
+    if (!sheetName || (columnIndex == null && !header)) return;
     const sheets = (template.sheets || []).map((sheet) => {
       if (sheet.sheet !== sheetName) return sheet;
       return {
         ...sheet,
-        columns: (sheet.columns || []).map((col) => {
-          if (col.header !== header) return col;
+        columns: (sheet.columns || []).map((col, i) => {
+          const match =
+            columnIndex != null ? i === columnIndex : col.header === header;
+          if (!match) return col;
           const next = { ...col, target: { ...target } };
           if (!isDateTarget(next.target, programMeta)) delete next.dateFormat;
           delete next.matchBy;
@@ -247,20 +274,17 @@ const StepColumns = ({
           {usedSheets.length > 1 ? (
             <button
               type="button"
-              className="im-sheet-group__toggle"
+              className="im-stage-group__toggle"
               onClick={() => toggleSheetCollapse(group.sheetName)}
               aria-expanded={!collapsed}
             >
-              <span className="im-sheet-group__chevron" aria-hidden>
+              <span className="im-stage-group__chevron" aria-hidden>
                 {collapsed ? "▸" : "▾"}
               </span>
-              <span className="im-sheet-group__title mb-0">
-                {t(group.sheetName)}
-                <span className="text-muted fw-normal">
-                  {" "}
-                  ({group.rows.length}{" "}
-                  {group.rows.length === 1 ? t("column") : t("columns")})
-                </span>
+              <span className="im-stage-group__name">{group.sheetName}</span>
+              <span className="im-stage-group__count">
+                ({group.rows.length}{" "}
+                {group.rows.length === 1 ? t("column") : t("columns")})
               </span>
             </button>
           ) : null}
@@ -271,7 +295,13 @@ const StepColumns = ({
       );
     });
 
-  const targetSelectOptions = (stages) => {
+  const targetSelectOptions = (stages, sheetName, columnIndex) => {
+    const taken = mappedTargetKeys(template, {
+      exceptSheet: sheetName,
+      exceptColumnIndex: columnIndex,
+    });
+    const keep = (value) => value === "IGNORE" || !taken.has(value);
+
     const patientFields = ["PATIENT_ID", "ENROLLMENT_DATE", "INCIDENT_DATE"];
     if (orgFromColumn) patientFields.push("ORG_UNIT");
 
@@ -282,68 +312,80 @@ const StepColumns = ({
       },
       {
         label: t("Patient"),
-        options: patientFields.map((field) => ({
-          value: `SYSTEM:${field}`,
-          label: `${systemLabel(programMeta, field, t)}${
-            field === "PATIENT_ID" && linkRequired ? " *" : ""
-          }`,
-        })),
+        options: patientFields
+          .map((field) => ({
+            value: `SYSTEM:${field}`,
+            label: systemLabel(programMeta, field, t),
+          }))
+          .filter((o) => keep(o.value)),
       },
       {
         label: t("Attributes"),
-        options: (programMeta?.attributes || []).map((a) => {
-          const fill = attributeFillBadge(a, template);
-          return {
-            value: `ATTRIBUTE:${a.id}`,
-            label: `${t(attrDisplayName(a))}${a.mandatory && !fill ? " *" : ""}${
-              fill ? ` (${t(fill)})` : ""
-            }`,
-          };
-        }),
+        options: (programMeta?.attributes || [])
+          .map((a) => {
+            const fill = attributeFillBadge(a, template);
+            return {
+              value: `ATTRIBUTE:${a.id}`,
+              label: `${attrDisplayName(a)}${fill ? ` (${t(fill)})` : ""}`,
+            };
+          })
+          .filter((o) => keep(o.value)),
       },
     ];
 
-    stages.forEach((stage) => {
-      groups.push({
-        label: stage.name,
-        options: [
-          {
-            value: `SYSTEM:EVENT_DATE:${stage.id}`,
-            label: systemLabel(programMeta, "EVENT_DATE", t),
-          },
-          {
-            value: `SYSTEM:EVENT_ID:${stage.id}`,
-            label: systemLabel(programMeta, "EVENT_ID", t),
-          },
-          {
-            value: `SYSTEM:EVENT_STATUS:${stage.id}`,
-            label: systemLabel(programMeta, "EVENT_STATUS", t),
-          },
-          ...(stage.dataElements || []).map((d) => ({
-            value: `DATA_ELEMENT:${d.id}:${stage.id}`,
-            label: `${t(d.formName) || t(d.name)}${d.compulsory ? " *" : ""}`,
-          })),
-        ],
-      });
+    const stageList =
+      stages?.length > 0
+        ? stages
+        : formStagesForMapping(programMeta);
+
+    stageList.forEach((stage) => {
+      const stageOptions = [
+        {
+          value: `SYSTEM:EVENT_DATE:${stage.id}`,
+          label: systemLabel(programMeta, "EVENT_DATE", t),
+        },
+        {
+          value: `SYSTEM:EVENT_ID:${stage.id}`,
+          label: systemLabel(programMeta, "EVENT_ID", t),
+        },
+        {
+          value: `SYSTEM:EVENT_STATUS:${stage.id}`,
+          label: systemLabel(programMeta, "EVENT_STATUS", t),
+        },
+        ...(stage.dataElements || []).map((d) => ({
+          value: `DATA_ELEMENT:${d.id}:${stage.id}`,
+          label: fieldDisplayLabel(d),
+        })),
+      ].filter((o) => keep(o.value));
+
+      if (stageOptions.length) {
+        groups.push({
+          label: stage.name,
+          options: stageOptions,
+        });
+      }
     });
 
-    if (stages.length >= 2) {
-      groups.push({
-        label: t("All stages of this sheet"),
-        options: [
-          {
-            value: "SYSTEM:EVENT_DATE",
-            label: `${systemLabel(programMeta, "EVENT_DATE", t)} (${t("shared")})`,
-          },
-          {
-            value: "SYSTEM:EVENT_STATUS",
-            label: `${systemLabel(programMeta, "EVENT_STATUS", t)} (${t("shared")})`,
-          },
-        ],
-      });
+    if (stageList.length >= 2) {
+      const shared = [
+        {
+          value: "SYSTEM:EVENT_DATE",
+          label: `${systemLabel(programMeta, "EVENT_DATE", t)} (${t("shared")})`,
+        },
+        {
+          value: "SYSTEM:EVENT_STATUS",
+          label: `${systemLabel(programMeta, "EVENT_STATUS", t)} (${t("shared")})`,
+        },
+      ].filter((o) => keep(o.value));
+      if (shared.length) {
+        groups.push({
+          label: t("All stages of this sheet"),
+          options: shared,
+        });
+      }
     }
 
-    return groups;
+    return groups.filter((g) => g.options?.length);
   };
 
   const matchByOptions = [
@@ -354,7 +396,7 @@ const StepColumns = ({
   ];
 
   const renderColumnBlock = (row) => {
-    const { sheet, stages, col, samples, duplicate } = row;
+    const { sheet, columnIndex, stages, col, samples, duplicate } = row;
     const stageUid = col.target?.stageUid || stages[0]?.id;
     const meta = getTargetMeta(col.target, programMeta, stageUid);
     const hint = valueTypeHint(meta, t);
@@ -362,16 +404,22 @@ const StepColumns = ({
     const dateField = isDateTarget(col.target, programMeta);
     const isOrg = col.target?.type === "SYSTEM" && col.target.field === "ORG_UNIT";
     const matched = confidenceLabel(col.confidence, t);
-    const targetOptions = targetSelectOptions(stages);
-    const selectedTarget = findSelectOption(targetOptions, encoded);
+    const targetOptions = targetSelectOptions(stages, sheet.sheet, columnIndex);
+    const selectedTarget =
+      findSelectOption(targetOptions, encoded) ||
+      (encoded === "IGNORE"
+        ? { value: "IGNORE", label: t("Ignore") }
+        : { value: encoded, label: encoded });
 
     return (
       <div
         className={`im-map-block ${duplicate ? "im-map-block--warn" : ""}`}
-        key={`${sheet.sheet}-${col.header}`}
+        key={`${sheet.sheet}-${columnIndex}-${col.header}`}
       >
         <div className="im-map-block__label">
-          <span className="im-map-block__field">{t(col.header)}</span>
+          <span className="im-map-block__field">
+            {t(cleanDisplayLabel(col.header))}
+          </span>
           {matched && <span className="im-map-block__match">{t(matched)}</span>}
           {usedSheets.length <= 1 && (
             <span className="im-map-block__sheet">{t(sheet.sheet)}</span>
@@ -392,7 +440,12 @@ const StepColumns = ({
             options={targetOptions}
             value={selectedTarget}
             placeholder={t("Search target…")}
-            onChange={(opt) => applyTarget(row, opt?.value || "IGNORE")}
+            onChange={(opt) => {
+              const nextValue = opt?.value || "IGNORE";
+              // Defer so react-select can close its own portal before options rebuild
+              // (Ignore frees a target → every column's Select updates).
+              afterSelectClose(() => applyTarget(row, nextValue));
+            }}
             {...selectMenuProps}
           />
         </div>
@@ -411,7 +464,7 @@ const StepColumns = ({
             options={matchByOptions}
             value={findSelectOption(matchByOptions, col.matchBy || "AUTO")}
             onChange={(opt) =>
-              updateColumn(sheet.sheet, col.header, {
+              updateColumn(sheet.sheet, columnIndex, {
                 ...col,
                 matchBy: opt?.value || "AUTO",
               })
@@ -427,7 +480,7 @@ const StepColumns = ({
             disabled={busy}
             value={col.dateFormat || ""}
             onChange={(e) =>
-              updateColumn(sheet.sheet, col.header, {
+              updateColumn(sheet.sheet, columnIndex, {
                 ...col,
                 dateFormat: e.target.value,
               })

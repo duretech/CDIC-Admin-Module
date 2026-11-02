@@ -186,15 +186,18 @@ const StepUpload = ({
         </Alert>
       )}
 
-      <div className="im-step__actions">
-        <Button
-          className="nextbtn"
-          disabled={busy || !canContinue}
-          onClick={handleContinue}
-        >
-          {t("Continue")}
-        </Button>
-      </div>
+      {/* When a saved template matches, Continue must not bypass Use template / Map manually. */}
+      {!(matchingTemplates?.length > 0) && (
+        <div className="im-step__actions">
+          <Button
+            className="nextbtn im-btn-field"
+            disabled={busy || !canContinue}
+            onClick={handleContinue}
+          >
+            {t("Continue")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

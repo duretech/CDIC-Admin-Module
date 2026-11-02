@@ -444,6 +444,43 @@
   width: 1em;
 }
 
+.im-stage-group {
+  margin-bottom: 12px;
+}
+
+.im-stage-group__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: #eef4fa;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 0 0 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.im-stage-group__chevron {
+  color: #0b4f7a;
+  font-size: 14px;
+  width: 1em;
+  flex: 0 0 auto;
+}
+
+.im-stage-group__name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0b4f7a;
+}
+
+.im-stage-group__count {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
 .im-table-scroll {
   max-height: min(60vh, 520px);
   overflow: auto;

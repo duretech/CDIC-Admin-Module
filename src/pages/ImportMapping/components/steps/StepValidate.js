@@ -8,10 +8,7 @@ import {
   filterImportErrors,
   formatGeneratedValuesSummary,
   formatOrgUnitResult,
-  normalizeImportErrorRow,
   orgUnitColumnHeader,
-  resolveErrorColumn,
-  simplifyImportErrorMessage,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
 import ApiErrorAlert from "../ApiErrorAlert";
@@ -47,16 +44,9 @@ const StepValidate = ({
   const orgUnitReady = !orgSelected || Boolean(selectedOrgUnit);
   const needsValidate = !result || orgUnitNeedsRevalidate;
 
+  // Show column + message exactly as the API returns them (round-2 backend).
   const visibleErrors = useMemo(
-    () =>
-      filterImportErrors(result?.errors || [], programMeta, template).map((err) => {
-        const normalized = normalizeImportErrorRow(err);
-        return {
-          ...normalized,
-          message: simplifyImportErrorMessage(normalized.message, programMeta),
-          columnLabel: resolveErrorColumn(normalized.column, programMeta),
-        };
-      }),
+    () => filterImportErrors(result?.errors || [], programMeta, template),
     [result, programMeta, template]
   );
   const ignoredGeneratedCount = useMemo(
@@ -217,8 +207,8 @@ const StepValidate = ({
             <div className="im-summary-card">
               <div className="im-summary-card__label">{t("Patients")}</div>
               <div className="im-summary-card__value">
-                {patients.new ?? 0} {t("new")} / {patients.existing ?? 0} {t("existing")} /{" "}
-                {patients.rejected ?? 0} {t("rejected")}
+                {patients.new ?? 0} {t("New")} / {patients.existing ?? 0} {t("Existing")} /{" "}
+                {patients.rejected ?? 0} {t("Rejected")}
               </div>
             </div>
             <div className="im-summary-card">
@@ -251,10 +241,20 @@ const StepValidate = ({
                 }}
               />
             </Form.Group>
-            {result.errorFileUrl && (
+            {result.responseFileUrl && (
               <a
                 className="btn btn-outline-secondary btn-sm im-btn-field"
-                href={result.errorFileUrl}
+                href={result.responseFileUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t("Download response file")}
+              </a>
+            )}
+            {(result.onlyErrorFileUrl || result.errorFileUrl) && (
+              <a
+                className="btn btn-outline-secondary btn-sm im-btn-field"
+                href={result.onlyErrorFileUrl || result.errorFileUrl}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -301,7 +301,7 @@ const StepValidate = ({
                 {rows.map((err, index) => (
                   <tr key={`${err.sheet}-${err.row}-${index}`}>
                     <td>{t(err.sheet) || "—"}</td>
-                    <td>{t(err.row) ?? "—"}</td>
+                    <td>{err.row ?? "—"}</td>
                     <td>{t(err.columnLabel) || t(err.column) || "—"}</td>
                     <td>
                       {err.value === "" || err.value == null
@@ -316,18 +316,24 @@ const StepValidate = ({
           </div>
 
           <div className="im-step__actions">
-            <Button variant="outline-secondary" disabled={busy} onClick={onBackToMapping}>
+            <Button
+              variant="outline-secondary"
+              className="im-btn-field"
+              disabled={busy}
+              onClick={onBackToMapping}
+            >
               {t("Back to mapping")}
             </Button>
             <Button
               variant="outline-primary"
+              className="im-btn-field"
               disabled={busy || !orgUnitReady}
               onClick={onValidate}
             >
               {t("Re-validate")}
             </Button>
             <Button
-              className="nextbtn"
+              className="nextbtn im-btn-field"
               disabled={busy || !orgUnitReady || !canImportFromResult(result)}
               onClick={onImport}
             >

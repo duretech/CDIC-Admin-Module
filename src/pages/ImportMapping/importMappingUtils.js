@@ -112,13 +112,9 @@ export const migrateTemplateFormat = (template) => {
   const next = template && typeof template === "object" ? { ...template } : {};
   next.sheets = (next.sheets || []).map(migrateSheet);
 
+  // Default: take org unit from a sheet column (Settings first option).
   if (!next.orgUnitSource) {
-    const hasOrgColumn = (next.sheets || []).some((sheet) =>
-      (sheet.columns || []).some(
-        (c) => c.target?.type === "SYSTEM" && c.target.field === "ORG_UNIT"
-      )
-    );
-    next.orgUnitSource = hasOrgColumn ? "COLUMN" : "SELECTED";
+    next.orgUnitSource = "COLUMN";
   }
 
   return next;
@@ -176,8 +172,36 @@ export const ensureTemplateDefaults = (template) => {
 export const generatedAttributes = (programMeta) =>
   (programMeta?.attributes || []).filter((a) => a && a.generated === true);
 
-export const attrDisplayName = (attr) =>
-  attr?.formName || attr?.name || attr?.shortName || attr?.id || "Attribute";
+/** Strip UI noise from labels: trailing "(…)" stage context and mandatory "*". */
+export const cleanDisplayLabel = (value) => {
+  const raw = String(value ?? "");
+  const stripped = raw
+    .replace(/\s*\([^)]*\)\s*$/u, "")
+    .replace(/\s*\*+\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return stripped || raw.trim();
+};
+
+/**
+ * Prefer programmeta `label`, then classic name fields.
+ * Backend labels often append stage/section context in parentheses
+ * (e.g. "Prefix (Mortality of Parents…)"); strip that for UI — stage grouping
+ * already provides the context in the Maps-to dropdown.
+ */
+export const fieldDisplayLabel = (field) => {
+  const raw =
+    field?.label ||
+    field?.formName ||
+    field?.name ||
+    field?.displayName ||
+    field?.shortName ||
+    field?.id ||
+    "";
+  return cleanDisplayLabel(raw) || String(raw);
+};
+
+export const attrDisplayName = (attr) => fieldDisplayLabel(attr) || "Attribute";
 
 /** Attribute is filled by DHIS2 generation when autoGenerate is on. */
 export const isGeneratedAttribute = (attr) => Boolean(attr?.generated);
@@ -422,17 +446,39 @@ export const suggestValueMapEntry = (fileValue, meta) => {
   return undefined;
 };
 
-/** Stages shown in the tracker data-entry / registry form (exclude dashboards etc.). */
+/**
+ * Stages for Sheets / Columns / Values — only those flagged for templates.
+ * Backend: GET importmapping/programmeta → stages[].addStageToTemplate === true.
+ */
 export const formStagesForMapping = (programMeta) =>
-  (programMeta?.stages || []).filter((stage) => {
-    if (!stage) return false;
-    if (stage.displayInForm === false || stage.displayForm === false) return false;
-    if (stage.hideInDataEntry === true || stage.hidden === true) return false;
-    if (stage.access?.data?.write === false) return false;
-    const name = String(stage.name || stage.displayName || "").toLowerCase();
-    if (/dashboard|summary|overview|analytics|report only/i.test(name)) return false;
-    return true;
+  (programMeta?.stages || []).filter(
+    (stage) => stage && stage.addStageToTemplate === true
+  );
+
+/** Target keys already mapped on any sheet/column (optionally excluding one column). */
+export const mappedTargetKeys = (
+  template,
+  { exceptSheet, exceptHeader, exceptColumnIndex } = {}
+) => {
+  const keys = new Set();
+  (template?.sheets || []).forEach((sheet) => {
+    (sheet.columns || []).forEach((col, i) => {
+      if (exceptSheet != null && sheet.sheet === exceptSheet) {
+        if (exceptColumnIndex != null && i === exceptColumnIndex) return;
+        if (
+          exceptColumnIndex == null &&
+          exceptHeader != null &&
+          col.header === exceptHeader
+        ) {
+          return;
+        }
+      }
+      const key = targetKey(col.target);
+      if (key && key !== "IGNORE") keys.add(key);
+    });
   });
+  return keys;
+};
 
 const emptyInspectSheet = (sheet) => ({
   sheet: sheet.name,
@@ -831,7 +877,7 @@ export const unmappedMandatoryFields = (template, programMeta) => {
             id: d.id,
             stageUid,
             stageName: stage?.name || stageUid,
-            name: d.formName || d.name || d.id,
+            name: fieldDisplayLabel(d) || d.id,
             kind: "dataElement",
           });
         }
@@ -895,9 +941,11 @@ export const columnsNeedingValues = (template, programMeta, inspect) => {
               .replace(/[*]/g, "")
               .trim()
         );
+        const stageMeta = (programMeta?.stages || []).find((s) => s.id === stageUid);
         rows.push({
           sheet: sheet.sheet,
           stageUid,
+          stageName: stageMeta?.name || stageMeta?.displayName || "",
           column: col,
           distinctValues: inspectCol?.distinctValues || [],
           moreValues: Boolean(inspectCol?.moreValues),
@@ -1117,12 +1165,12 @@ export const buildProgramUidLabels = (programMeta) => {
     map[programMeta.id] = programMeta.name || programMeta.displayName || programMeta.id;
   }
   (programMeta.attributes || []).forEach((a) => {
-    if (a?.id) map[a.id] = a.formName || a.name || a.id;
+    if (a?.id) map[a.id] = fieldDisplayLabel(a) || a.id;
   });
   (programMeta.stages || []).forEach((stage) => {
-    if (stage?.id) map[stage.id] = stage.name || stage.id;
+    if (stage?.id) map[stage.id] = stage.name || stage.displayName || stage.id;
     (stage.dataElements || []).forEach((d) => {
-      if (d?.id) map[d.id] = d.formName || d.name || d.id;
+      if (d?.id) map[d.id] = fieldDisplayLabel(d) || d.id;
     });
   });
   (programMeta.systemFields || []).forEach((f) => {
