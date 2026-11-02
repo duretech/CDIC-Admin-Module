@@ -71,11 +71,38 @@ function collectSmartSetupFields(smartSetup) {
   const attributes =
     source.trackedentityattributes || source.trackedEntityAttributes || [];
   const stages = source.programstages || source.programStages || [];
-  const fields = [...attributes];
+  const fields = [];
 
+  const pushOptionGroup = (group) => {
+    if (!group || typeof group !== "object" || Array.isArray(group)) return;
+    Object.keys(group).forEach((optionName) => {
+      const languages = group[optionName];
+      if (!optionName || !Array.isArray(languages)) return;
+      fields.push({ name: optionName, languages });
+    });
+  };
+
+  const pushField = (field) => {
+    if (!field) return;
+    fields.push(field);
+    const localeMap =
+      field.optionvalueslocale ||
+      field.optionvaluesLocale ||
+      field.optionValuesLocale;
+    if (!localeMap) return;
+    // [{ "Type 1": [ {property, locale, value} ] }, { "Type 2": [...] }]
+    if (Array.isArray(localeMap)) {
+      localeMap.forEach(pushOptionGroup);
+      return;
+    }
+    // { "Type 1": [ {property, locale, value} ], "Type 2": [...] }
+    pushOptionGroup(localeMap);
+  };
+
+  attributes.forEach(pushField);
   stages.forEach((stage) => {
     const elements = stage?.dataelements || stage?.dataElements || [];
-    elements.forEach((element) => fields.push(element));
+    elements.forEach(pushField);
   });
 
   return fields;
