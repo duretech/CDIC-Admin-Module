@@ -185,6 +185,9 @@ const StepValues = ({
             const mapped = isMappedValue(valueMap, value);
             if (!editable && mapped) {
               const code = valueMap[value];
+              const matchedOption =
+                options.find((o) => optionStoredValue(o) === code) ||
+                options.find((o) => o.code === code);
               const optName =
                 code === ""
                   ? t("skipped")
@@ -192,9 +195,9 @@ const StepValues = ({
                     ? code === "true"
                       ? t("Yes")
                       : t("No")
-                    : options.find((o) => optionStoredValue(o) === code)?.name ||
-                      options.find((o) => o.code === code)?.name ||
-                      code;
+                    : matchedOption?.name
+                      ? t(matchedOption.name)
+                      : code;
               return (
                 <div className="im-map-pair im-map-pair--done" key={`${row.column.header}-${value}`}>
                   <span className="im-map-pair__from">{t(String(value))}</span>
