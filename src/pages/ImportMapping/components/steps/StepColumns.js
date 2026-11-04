@@ -326,7 +326,7 @@ const StepColumns = ({
             const fill = attributeFillBadge(a, template);
             return {
               value: `ATTRIBUTE:${a.id}`,
-              label: `${attrDisplayName(a)}${fill ? ` (${t(fill)})` : ""}`,
+              label: `${t(attrDisplayName(a))}${fill ? ` (${t(fill)})` : ""}`,
             };
           })
           .filter((o) => keep(o.value)),
@@ -354,13 +354,13 @@ const StepColumns = ({
         },
         ...(stage.dataElements || []).map((d) => ({
           value: `DATA_ELEMENT:${d.id}:${stage.id}`,
-          label: fieldDisplayLabel(d),
+          label: t(fieldDisplayLabel(d)),
         })),
       ].filter((o) => keep(o.value));
 
       if (stageOptions.length) {
         groups.push({
-          label: stage.name,
+          label: t(stage.name),
           options: stageOptions,
         });
       }

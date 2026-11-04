@@ -188,7 +188,7 @@ const StepValues = ({
       >
         <div className="im-map-block__label">
           <span className="im-map-block__field">
-            {targetLabel}
+            {t(targetLabel)}
           </span>
           <span className="im-map-block__target">
             {t("Excel column")}: {row.column.header}
@@ -237,7 +237,7 @@ const StepValues = ({
                   ]
                 : options.map((opt) => ({
                     value: optionStoredValue(opt),
-                    label: opt.name || optionStoredValue(opt),
+                    label: t(opt.name) || t(optionStoredValue(opt)),
                   }))),
             ];
             const current = selectValue(valueMap, value);
@@ -283,7 +283,7 @@ const StepValues = ({
     groupRowsBySheetAndStage(list).map((sheetGroup) => (
       <div className="im-sheet-group" key={sheetGroup.sheetName || "sheet"}>
         {sheetNames && (
-          <h6 className="im-sheet-group__title">{sheetGroup.sheetName}</h6>
+          <h6 className="im-sheet-group__title">{t(sheetGroup.sheetName)}</h6>
         )}
         {sheetGroup.stages.map((stageGroup) => {
           const collapseKey = `${sheetGroup.sheetName}::${stageGroup.stageKey}`;
@@ -299,7 +299,7 @@ const StepValues = ({
                 <span className="im-stage-group__chevron" aria-hidden>
                   {collapsed ? "▸" : "▾"}
                 </span>
-                <span className="im-stage-group__name">{stageGroup.stageLabel}</span>
+                <span className="im-stage-group__name">{t(stageGroup.stageLabel)}</span>
                 <span className="im-stage-group__count">
                   ({stageGroup.rows.length})
                 </span>
