@@ -6,6 +6,7 @@ import {
   countIgnoredGeneratedErrors,
   filterImportErrors,
   formatGeneratedValuesSummary,
+  downloadFile,
   formatOrgUnitResult,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
@@ -205,24 +206,22 @@ const StepImportResult = ({
           />
         </Form.Group>
         {result.responseFileUrl && (
-          <a
+          <button
+            type="button"
             className="btn btn-outline-secondary btn-sm im-btn-field"
-            href={result.responseFileUrl}
-            target="_blank"
-            rel="noreferrer"
+            onClick={() => downloadFile(result.responseFileUrl)}
           >
             {t("Download response file")}
-          </a>
+          </button>
         )}
         {errorFileHref && (
-          <a
+          <button
+            type="button"
             className="btn btn-outline-secondary btn-sm im-btn-field"
-            href={errorFileHref}
-            target="_blank"
-            rel="noreferrer"
+            onClick={() => downloadFile(errorFileHref)}
           >
             {t("Download error file")}
-          </a>
+          </button>
         )}
       </div>
 

@@ -150,8 +150,9 @@ export const ensureTemplateDefaults = (template) => {
     defaults: {
       eventStatus: "COMPLETED",
       dateFormats: [],
-      autoGenerate: true,
       ...(migrated.defaults || {}),
+      // Always on: new patients get generated values when a column is not mapped.
+      autoGenerate: true,
     },
     randomValues: {},
     orgUnitSource:
@@ -206,13 +207,34 @@ export const attrDisplayName = (attr) => fieldDisplayLabel(attr) || "Attribute";
 /** Attribute is filled by DHIS2 generation when autoGenerate is on. */
 export const isGeneratedAttribute = (attr) => Boolean(attr?.generated);
 
+/** UIC / Unique ID is always generated for new patients when the column is not mapped. */
+export const isUicAttribute = (attr) => {
+  if (!attr) return false;
+  const values = [
+    attr.label,
+    attr.formName,
+    attr.name,
+    attr.displayName,
+    attr.shortName,
+    attr.code,
+    attrDisplayName(attr),
+  ];
+  return values.some((value) => {
+    const compact = String(value || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "");
+    return compact === "uic" || compact === "uniqueid" || compact === "patientuniqueid";
+  });
+};
+
 /** Attribute is covered by template.randomValues. */
 export const isRandomValueAttribute = (attrId, template) =>
   Boolean(attrId && template?.randomValues && template.randomValues[attrId] != null);
 
-/** Skip mandatory-not-mapped warning for generated (autoGenerate on) or randomValues attrs. */
+/** Skip mandatory-not-mapped warning for UIC, generated, or randomValues attrs. */
 export const isCoveredWithoutMapping = (attr, template) => {
   if (!attr) return false;
+  if (isUicAttribute(attr)) return true;
   const autoGenerate = template?.defaults?.autoGenerate !== false;
   if (autoGenerate && isGeneratedAttribute(attr)) return true;
   if (isRandomValueAttribute(attr.id, template)) return true;
@@ -221,6 +243,7 @@ export const isCoveredWithoutMapping = (attr, template) => {
 
 export const attributeFillBadge = (attr, template) => {
   if (!attr) return null;
+  if (isUicAttribute(attr)) return "auto-generated";
   const autoGenerate = template?.defaults?.autoGenerate !== false;
   if (autoGenerate && isGeneratedAttribute(attr)) return "auto-generated";
   if (isRandomValueAttribute(attr.id, template)) return "random value";
@@ -1097,6 +1120,7 @@ export const isIgnorableGeneratedAttrError = (error, programMeta, template) => {
   if (!/E1018/i.test(message) && !/is mandatory/i.test(message)) return false;
   const autoGenerate = template?.defaults?.autoGenerate !== false;
   const attrs = (programMeta?.attributes || []).filter((a) => {
+    if (isUicAttribute(a)) return true;
     if (autoGenerate && isGeneratedAttribute(a)) return true;
     if (isRandomValueAttribute(a.id, template)) return true;
     return false;
@@ -1282,4 +1306,46 @@ export const normalizeImportErrorRow = (err) => {
 
   next.message = simplifyImportErrorMessage(next.message, null);
   return next;
+};
+
+const fileNameFromUrl = (url) => {
+  try {
+    const path = /^https?:\/\//i.test(url) ? new URL(url).pathname : String(url).split("?")[0];
+    const name = decodeURIComponent(path.split("/").filter(Boolean).pop() || "");
+    return name || "download";
+  } catch {
+    return "download";
+  }
+};
+
+const saveBlob = (blob, fileName) => {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = fileName || "download";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(objectUrl);
+};
+
+/** Download in the current page. Does not open a new window or tab. */
+export const downloadFile = async (url) => {
+  if (!url || typeof document === "undefined") return;
+  const fallbackName = fileNameFromUrl(url);
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("download failed");
+    const headerName = response.headers.get("content-disposition") || "";
+    const match = headerName.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
+    const fileName = decodeURIComponent((match?.[1] || match?.[2] || fallbackName).trim());
+    saveBlob(await response.blob(), fileName);
+  } catch {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fallbackName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
 };
