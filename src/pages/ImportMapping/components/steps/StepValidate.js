@@ -235,6 +235,7 @@ const StepValidate = ({
                     : null
                 }
                 onChange={(opt) => setSheetFilter(opt?.value || "")}
+                noOptionsMessage={() => t("No options")}
                 {...selectMenuProps}
                 styles={{
                   ...selectMenuProps.styles,
