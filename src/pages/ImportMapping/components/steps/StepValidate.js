@@ -7,6 +7,7 @@ import {
   countIgnoredGeneratedErrors,
   filterImportErrors,
   formatGeneratedValuesSummary,
+  downloadFile,
   formatOrgUnitResult,
   orgUnitColumnHeader,
 } from "../../importMappingUtils";
@@ -242,24 +243,24 @@ const StepValidate = ({
               />
             </Form.Group>
             {result.responseFileUrl && (
-              <a
+              <button
+                type="button"
                 className="btn btn-outline-secondary btn-sm im-btn-field"
-                href={result.responseFileUrl}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() => downloadFile(result.responseFileUrl)}
               >
                 {t("Download response file")}
-              </a>
+              </button>
             )}
             {(result.onlyErrorFileUrl || result.errorFileUrl) && (
-              <a
+              <button
+                type="button"
                 className="btn btn-outline-secondary btn-sm im-btn-field"
-                href={result.onlyErrorFileUrl || result.errorFileUrl}
-                target="_blank"
-                rel="noreferrer"
+                onClick={() =>
+                  downloadFile(result.onlyErrorFileUrl || result.errorFileUrl)
+                }
               >
                 {t("Download error file")}
-              </a>
+              </button>
             )}
           </div>
 

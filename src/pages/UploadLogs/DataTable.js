@@ -15,6 +15,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import useCaseInsensitiveTranslation from "../../hooks/useCaseInsensitiveTranslation";
 import swal from "sweetalert";
+import { downloadFile } from "../ImportMapping/importMappingUtils";
 
 const getErrorFilePath = (fileUrl) => {
   if (!fileUrl) return null;
@@ -60,16 +61,6 @@ const resolveErrorFileCandidates = (row, fileUrl) => {
     }
   }
   return candidates.filter(Boolean);
-};
-
-const openDownload = (url) => {
-  const link = document.createElement("a");
-  link.href = url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
 };
 
 const checkFileExists = async (path) => {
@@ -131,7 +122,7 @@ function ErrorFileCell({ fileUrl, status, row }) {
     setChecking(false);
 
     if (found) {
-      openDownload(found);
+      downloadFile(found);
     } else {
       showNoErrorFileMessage();
     }
@@ -324,7 +315,7 @@ const Table = (props) => {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => openDownload(responseUrl)}
+                  onClick={() => downloadFile(responseUrl)}
                 >
                   <FontAwesomeIcon className="mr-0" icon={faFileExcel} />
                 </button>

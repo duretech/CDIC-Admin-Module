@@ -73,6 +73,20 @@ const ImportMapping = () => {
   console.log("state", state);
   const setPartial = (patch) => setState((prev) => ({ ...prev, ...patch }));
 
+  useEffect(() => {
+    if (state.template?.defaults?.autoGenerate === true) return;
+    setState((prev) => {
+      if (prev.template?.defaults?.autoGenerate === true) return prev;
+      return {
+        ...prev,
+        template: {
+          ...prev.template,
+          defaults: { ...(prev.template?.defaults || {}), autoGenerate: true },
+        },
+      };
+    });
+  }, [state.template]);
+
   const goTo = (step) => {
     resetSelectScrollLock();
     setState((prev) => {
