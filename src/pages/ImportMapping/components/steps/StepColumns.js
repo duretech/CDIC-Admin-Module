@@ -281,7 +281,7 @@ const StepColumns = ({
               <span className="im-stage-group__chevron" aria-hidden>
                 {collapsed ? "▸" : "▾"}
               </span>
-              <span className="im-stage-group__name">{group.sheetName}</span>
+              <span className="im-stage-group__name">{t(group.sheetName)}</span>
               <span className="im-stage-group__count">
                 ({group.rows.length}{" "}
                 {group.rows.length === 1 ? t("column") : t("columns")})

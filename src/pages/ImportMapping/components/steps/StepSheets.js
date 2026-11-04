@@ -24,7 +24,7 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     () =>
       formStagesForMapping(programMeta).map((stage) => ({
         value: stage.id,
-        label: stage.name || stage.displayName || stage.id,
+        label: t(stage.name) || t(stage.displayName) || stage.id,
       })),
     [programMeta]
   );

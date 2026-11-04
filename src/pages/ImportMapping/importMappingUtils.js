@@ -1155,7 +1155,7 @@ export const formatGeneratedValuesSummary = (generatedValues, t) => {
   if (!list.length) return "";
   return list
     .map((item) => {
-      const name = item.name || item.attribute || translate(t, "Attribute");
+      const name = translate(t, item.name) || translate(t, item.attribute) || translate(t, "Attribute");
       const count = item.count ?? 0;
       if (item.mode === "WILL_BE_GENERATED") {
         const patientLabel =
