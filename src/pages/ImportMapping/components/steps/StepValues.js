@@ -406,11 +406,12 @@ const StepValues = ({
               <ul className="mb-0">
                 {noSamples.map((row) => (
                   <li key={`${row.sheet}-${row.column.header}`}>
-                    <strong>{fieldDisplayLabel(row.meta) || row.column.header}</strong>
+                    {console.log(row)}
+                    <strong>{t(fieldDisplayLabel(row.meta)) || t(row.column.header)}</strong>
                     <span className="text-muted">
                       {" "}
-                      ← {row.column.header}
-                      {row.sheet ? ` · ${row.sheet}` : ""}
+                      ← {t(row.column.header)}
+                      {row.sheet ? ` · ${t(row.sheet)}` : ""}
                     </span>
                   </li>
                 ))}
