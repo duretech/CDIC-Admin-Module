@@ -324,11 +324,9 @@ const Header = ({ onSuccess }) => {
                     <li className={`sub-item ${location.pathname === "/uploadlogs" ? "active" : ""}`}>
                       <Link to="/uploadlogs">{t("Data Upload Logs")}</Link>
                     </li>
-                    {app_locale == "PRODUCT" ? 
                     <li className={`sub-item ${location.pathname === "/erroranalytics" ? "active" : ""}`}>
                       <Link to="/erroranalytics">{t("Error Analytics")}</Link>
                     </li>
-                    : null}
                   </ul>
                 </div>
               )}
