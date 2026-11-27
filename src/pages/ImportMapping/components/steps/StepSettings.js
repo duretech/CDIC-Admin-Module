@@ -8,7 +8,9 @@ import {
   clearOrgUnitColumnMappings,
   findOrgUnitMappings,
   focusFirstValidationIssue,
+  isYearOnlyDateFormat,
   validatePatientIdForSettings,
+  withoutYearOnlyDateFormats,
 } from "../../importMappingUtils";
 import { listTemplates } from "../../importMappingApi";
 import { selectMenuProps } from "../../selectMenuProps";
@@ -38,7 +40,7 @@ const StepSettings = ({
   const { t } = useCaseInsensitiveTranslation();
   const [localError, setLocalError] = useState("");
   const [dateFormatsText, setDateFormatsText] = useState(
-    (template.defaults?.dateFormats || []).join("\n")
+    withoutYearOnlyDateFormats(template.defaults?.dateFormats).join("\n")
   );
   const [columnHint, setColumnHint] = useState(false);
 
@@ -105,14 +107,20 @@ const StepSettings = ({
   };
 
   const applyDateFormats = (text) => {
-    setDateFormatsText(text);
-    const dateFormats = text
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const lines = text.split(/\r?\n/);
+    const visible = lines.filter((line, index) => {
+      const stillTyping = index === lines.length - 1 && !text.endsWith("\n");
+      if (stillTyping) return true;
+      return !isYearOnlyDateFormat(line);
+    });
+    const cleaned = visible.join("\n");
+    setDateFormatsText(cleaned);
     onChange({
       ...template,
-      defaults: { ...(template.defaults || {}), dateFormats },
+      defaults: {
+        ...(template.defaults || {}),
+        dateFormats: withoutYearOnlyDateFormats(cleaned.split(/\r?\n/)),
+      },
     });
   };
 
