@@ -16,6 +16,7 @@ import {
   isDateTarget,
   isPatientIdLinkRequired,
   isSheetUsed,
+  isYearOnlyDateFormat,
   mappedTargetKeys,
   sheetStageUids,
   showNoLinkColumnHint,
@@ -485,6 +486,13 @@ const StepColumns = ({
                 dateFormat: e.target.value,
               })
             }
+            onBlur={(e) => {
+              if (!isYearOnlyDateFormat(e.target.value)) return;
+              updateColumn(sheet.sheet, columnIndex, {
+                ...col,
+                dateFormat: "",
+              });
+            }}
           />
         )}
       </div>

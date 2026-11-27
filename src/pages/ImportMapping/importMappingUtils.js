@@ -120,6 +120,26 @@ export const migrateTemplateFormat = (template) => {
   return next;
 };
 
+/** A pattern that is only the year, such as YYYY. Full dates like yyyy-MM-dd stay valid. */
+export const isYearOnlyDateFormat = (pattern) =>
+  /^y{4}$/i.test(String(pattern || "").trim());
+
+export const withoutYearOnlyDateFormats = (formats) =>
+  (Array.isArray(formats) ? formats : [])
+    .map((pattern) => String(pattern || "").trim())
+    .filter((pattern) => pattern && !isYearOnlyDateFormat(pattern));
+
+const stripYearOnlyColumnFormats = (sheets) =>
+  (sheets || []).map((sheet) => ({
+    ...sheet,
+    columns: (sheet.columns || []).map((col) => {
+      if (!col?.dateFormat || !isYearOnlyDateFormat(col.dateFormat)) return col;
+      const next = { ...col };
+      delete next.dateFormat;
+      return next;
+    }),
+  }));
+
 export const emptyTemplate = (programUid, fingerprint = "") => ({
   name: "",
   description: "",
@@ -166,6 +186,12 @@ export const ensureTemplateDefaults = (template) => {
     const { orgUnit, ...restDefaults } = next.defaults;
     next.defaults = restDefaults;
   }
+
+  next.defaults = {
+    ...(next.defaults || {}),
+    dateFormats: withoutYearOnlyDateFormats(next.defaults?.dateFormats),
+  };
+  next.sheets = stripYearOnlyColumnFormats(next.sheets);
 
   return next;
 };
