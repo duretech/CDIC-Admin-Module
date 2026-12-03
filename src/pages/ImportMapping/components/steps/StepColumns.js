@@ -101,8 +101,7 @@ const StepColumns = ({
     [template, programMeta]
   );
   const [showMapped, setShowMapped] = useState(false);
-  const [showIgnored, setShowIgnored] = useState(false);
-  const [showOtherUnmapped, setShowOtherUnmapped] = useState(false);
+  const [showNotImported, setShowNotImported] = useState(false);
   const [showOtherWarnings, setShowOtherWarnings] = useState(true);
   const [collapsedSheets, setCollapsedSheets] = useState({});
 
@@ -202,9 +201,8 @@ const StepColumns = ({
       delete next.matchBy;
       delete next.dateFormat;
       next.confidence = "NONE";
-      // Card moves from mapped → ignored; expand so the change is visible.
-      setShowOtherUnmapped(true);
-      setShowIgnored(true);
+      // Card moves into Columns not imported; expand so the change is visible.
+      setShowNotImported(true);
     } else {
       if (!(target.type === "SYSTEM" && target.field === "ORG_UNIT")) {
         delete next.matchBy;
@@ -721,21 +719,20 @@ const StepColumns = ({
             <button
               type="button"
               className="im-map-toggle"
-              onClick={() => setShowOtherUnmapped((v) => !v)}
+              onClick={() => setShowNotImported((v) => !v)}
             >
-              {showOtherUnmapped ? t("Hide") : t("Show")} {t("Other unmapped columns")} (
+              {showNotImported ? t("Hide") : t("Show")} {t("Columns not imported")} (
               {ignoredRows.length})
             </button>
-            {showOtherUnmapped && (
+            {showNotImported && (
               <>
                 <p className="text-muted small">
-                  {t("Map")}
-                  {linkRequired ? ` ${t("Patient ID (link)")},` : ""}
-                  {orgFromColumn ? ` ${t("Org unit")},` : ""}{" "}
-                  {t("Event date (optional), or any other fields here.")}
+                  {t(
+                    "These columns are not imported. Choose a field to map one, or leave it as Ignore."
+                  )}
                 </p>
                 {ignoredRows.length === 0 ? (
-                  <div className="text-muted small">{t("No unmapped columns left.")}</div>
+                  <div className="text-muted small">{t("No columns left out of the import.")}</div>
                 ) : (
                   renderGroupedBlocks(ignoredRows)
                 )}
@@ -756,28 +753,6 @@ const StepColumns = ({
             </section>
           )}
         </div>
-      )}
-
-      {ready && !hasMandatoryGaps && ignoredRows.length > 0 && (
-        <section className="im-map-section im-map-section--wide">
-          <button
-            type="button"
-            className="im-map-toggle"
-            onClick={() => setShowIgnored((v) => !v)}
-          >
-            {showIgnored ? t("Hide") : t("Show")} {t("ignored columns")} ({ignoredRows.length})
-          </button>
-          {showIgnored && (
-            <div className="im-map-quiet-list">
-              <p className="text-muted small mb-2">
-                {t(
-                  "These Excel columns will not be imported. Expand only if you want to map one of them."
-                )}
-              </p>
-              {renderGroupedBlocks(ignoredRows)}
-            </div>
-          )}
-        </section>
       )}
 
       {ready && !hasMandatoryGaps && mappedRows.length > 0 && ignoredRows.length === 0 && (
