@@ -56,6 +56,34 @@ export const isSheetActive = (sheet) => Boolean(sheet?.include) || isSheetUsed(s
 export const sheetStageUids = (sheet) =>
   Array.isArray(sheet?.stages) ? sheet.stages.filter(Boolean) : [];
 
+/**
+ * Stages in `programmeta.stages` order. Do not sort by name or by selection order.
+ * Ids missing from program meta stay at the end, in their existing order.
+ */
+export const stagesInProgramOrder = (programMeta, stagesOrIds) => {
+  const incoming = (stagesOrIds || [])
+    .map((stage) => (stage && typeof stage === "object" ? stage : { id: stage }))
+    .filter((stage) => stage?.id);
+  const rank = new Map(
+    (programMeta?.stages || []).map((stage, index) => [stage.id, index])
+  );
+  return incoming
+    .map((stage, index) => ({ stage, index }))
+    .sort((a, b) => {
+      const ar = rank.has(a.stage.id) ? rank.get(a.stage.id) : Number.MAX_SAFE_INTEGER;
+      const br = rank.has(b.stage.id) ? rank.get(b.stage.id) : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
+      return a.index - b.index;
+    })
+    .map(({ stage }) => {
+      const fromMeta = (programMeta?.stages || []).find((s) => s.id === stage.id);
+      return fromMeta || stage;
+    });
+};
+
+export const orderStageIds = (programMeta, stageIds) =>
+  stagesInProgramOrder(programMeta, stageIds).map((stage) => stage.id);
+
 const EVENT_SYSTEM_FIELDS = new Set(["EVENT_DATE", "EVENT_ID", "EVENT_STATUS"]);
 
 const migrateSheet = (sheet) => {
@@ -497,6 +525,7 @@ export const suggestValueMapEntry = (fileValue, meta) => {
 
 /**
  * Stages for Sheets / Columns / Values — only those flagged for templates.
+ * Keep `programmeta.stages` order (server sortOrder). Do not sort by name.
  * Backend: GET importmapping/programmeta → stages[].addStageToTemplate === true.
  */
 export const formStagesForMapping = (programMeta) =>
@@ -882,25 +911,14 @@ export const validatePatientIdForSettings = (template) => {
 /** Unmapped mandatory attributes and compulsory data elements (structured for UI). */
 export const unmappedMandatoryFields = (template, programMeta) => {
   const attributes = [];
-  const dataElements = [];
-  if (!programMeta) return { attributes, dataElements };
+  if (!programMeta) return { attributes, dataElements: [] };
 
   const mappedAttr = new Set();
-  const mappedDeByStage = {};
-  const usedStages = new Set();
-
   (template.sheets || [])
     .filter(isSheetUsed)
     .forEach((sheet) => {
-      sheetStageUids(sheet).forEach((id) => usedStages.add(id));
       (sheet.columns || []).forEach((col) => {
         if (col.target?.type === "ATTRIBUTE") mappedAttr.add(col.target.uid);
-        if (col.target?.type === "DATA_ELEMENT") {
-          const stageUid = col.target.stageUid || sheetStageUids(sheet)[0];
-          if (!stageUid) return;
-          mappedDeByStage[stageUid] = mappedDeByStage[stageUid] || new Set();
-          mappedDeByStage[stageUid].add(col.target.uid);
-        }
       });
     });
 
@@ -916,34 +934,66 @@ export const unmappedMandatoryFields = (template, programMeta) => {
       }
     });
 
-  usedStages.forEach((stageUid) => {
-    const stage = (programMeta.stages || []).find((s) => s.id === stageUid);
-    (stage?.dataElements || [])
-      .filter((d) => d.compulsory)
-      .forEach((d) => {
-        if (!mappedDeByStage[stageUid]?.has(d.id)) {
-          dataElements.push({
-            id: d.id,
-            stageUid,
-            stageName: stage?.name || stageUid,
-            name: fieldDisplayLabel(d) || d.id,
-            kind: "dataElement",
-          });
-        }
-      });
-  });
+  return {
+    attributes,
+    dataElements: compulsoryStageFieldErrors(template, programMeta),
+  };
+};
 
-  return { attributes, dataElements };
+/**
+ * Compulsory data elements must be mapped on the same sheet that selected the stage.
+ * Messages match the server: Sheet '<sheet>': mandatory field <label> of stage '<stage name>' is not mapped to a column
+ */
+export const compulsoryStageFieldErrors = (template, programMeta) => {
+  const errors = [];
+  if (!programMeta) return errors;
+  (template?.sheets || [])
+    .filter(isSheetUsed)
+    .forEach((sheet) => {
+      const selected = new Set(sheetStageUids(sheet));
+      const mappedByStage = {};
+      (sheet.columns || []).forEach((col) => {
+        if (col.target?.type !== "DATA_ELEMENT" || !col.target.uid) return;
+        let stageUid = col.target.stageUid;
+        if (!stageUid) {
+          const matches = (programMeta.stages || []).filter(
+            (stage) =>
+              selected.has(stage.id) &&
+              (stage.dataElements || []).some((d) => d.id === col.target.uid)
+          );
+          if (matches.length === 1) stageUid = matches[0].id;
+        }
+        if (!stageUid || !selected.has(stageUid)) return;
+        if (!mappedByStage[stageUid]) mappedByStage[stageUid] = new Set();
+        mappedByStage[stageUid].add(col.target.uid);
+      });
+      (programMeta.stages || []).forEach((stage) => {
+        if (!stage?.id || !selected.has(stage.id)) return;
+        const stageName = stage.name || stage.displayName || stage.id;
+        (stage.dataElements || []).forEach((dataElement) => {
+          if (!dataElement?.compulsory) return;
+          if (mappedByStage[stage.id]?.has(dataElement.id)) return;
+          const label = fieldDisplayLabel(dataElement) || dataElement.id;
+          errors.push({
+            sheet: sheet.sheet,
+            stageUid: stage.id,
+            stageName,
+            id: dataElement.id,
+            name: label,
+            kind: "dataElement",
+            message: `Sheet '${sheet.sheet}': mandatory field ${label} of stage '${stageName}' is not mapped to a column`,
+          });
+        });
+      });
+    });
+  return errors;
 };
 
 export const mandatoryMappingWarnings = (template, programMeta) => {
-  const { attributes, dataElements } = unmappedMandatoryFields(template, programMeta);
+  const { attributes } = unmappedMandatoryFields(template, programMeta);
   return [
     ...attributes.map((a) => `Mandatory attribute '${a.name}' is not mapped`),
-    ...dataElements.map(
-      (d) =>
-        `Compulsory data element '${d.name}' on stage '${d.stageName}' is not mapped`
-    ),
+    ...compulsoryStageFieldErrors(template, programMeta).map((field) => field.message),
   ];
 };
 

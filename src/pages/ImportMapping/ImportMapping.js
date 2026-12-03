@@ -626,6 +626,8 @@ const ImportMapping = () => {
                 template={state.template}
                 programMeta={state.programMeta}
                 inspect={state.inspect}
+                apiError={apiError}
+                onClearError={() => setApiError(null)}
                 onChange={(template) => setPartial({ template })}
                 onNext={() => goTo(STEP.VALUES)}
                 onBack={() => goTo(STEP.SHEETS)}
