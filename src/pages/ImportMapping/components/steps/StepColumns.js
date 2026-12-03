@@ -20,6 +20,7 @@ import {
   mappedTargetKeys,
   sheetStageUids,
   showNoLinkColumnHint,
+  stagesInProgramOrder,
   targetKey,
   stagesMissingEventDate,
   unmappedCoveredAttributes,
@@ -28,6 +29,7 @@ import {
   valueTypeHint,
 } from "../../importMappingUtils";
 import { afterSelectClose, selectMenuProps } from "../../selectMenuProps";
+import ApiErrorAlert from "../ApiErrorAlert";
 
 const confidenceLabel = (confidence, t) => {
   if (confidence === "UID") return t("Matched by id");
@@ -79,6 +81,8 @@ const StepColumns = ({
   template,
   programMeta,
   inspect,
+  apiError,
+  onClearError,
   onChange,
   onNext,
   onBack,
@@ -106,9 +110,7 @@ const StepColumns = ({
     const rows = [];
     usedSheets.forEach((sheet) => {
       const inspectSheet = findInspectSheet(inspect, sheet.sheet);
-      const stages = sheetStageUids(sheet)
-        .map((id) => (programMeta?.stages || []).find((s) => s.id === id))
-        .filter(Boolean);
+      const stages = stagesInProgramOrder(programMeta, sheetStageUids(sheet));
       const counts = {};
       (sheet.columns || []).forEach((c) => {
         const key = targetKey(c.target);
@@ -355,7 +357,7 @@ const StepColumns = ({
         },
         ...(stage.dataElements || []).map((d) => ({
           value: `DATA_ELEMENT:${d.id}:${stage.id}`,
-          label: t(fieldDisplayLabel(d)),
+          label: `${t(fieldDisplayLabel(d))}${d.compulsory ? "*" : ""}`,
         })),
       ].filter((o) => keep(o.value));
 
@@ -503,9 +505,12 @@ const StepColumns = ({
     choices.map((c) => ({ value: c.value, label: c.label }));
 
   const renderMandatoryAssignRow = (field, target, choices) => (
-    <div className="im-mandatory-row" key={field.id + (field.stageUid || "")}>
+    <div className="im-mandatory-row" key={`${field.sheet || ""}-${field.id}-${field.stageUid || ""}`}>
       <div className="im-mandatory-row__name">
         <span>{t(field.name)}</span>
+        {field.sheet && (
+          <span className="im-mandatory-row__stage">{t(field.sheet)}</span>
+        )}
         {field.stageName && (
           <span className="im-mandatory-row__stage">{t(field.stageName)}</span>
         )}
@@ -545,6 +550,12 @@ const StepColumns = ({
         {orgFromColumn ? t("; map Org unit from a column") : ""}.
       </p>
 
+      <ApiErrorAlert
+        error={apiError?.error}
+        details={apiError?.details}
+        onClose={onClearError}
+      />
+
       {!ready ? (
         <Alert variant="warning" className="im-map-banner">
           <strong>{t("Still needed")}:</strong>
@@ -558,7 +569,7 @@ const StepColumns = ({
         <Alert variant="warning" className="im-map-banner">
           <strong>{t("Map the mandatory fields below")}</strong>{" "}
           {t(
-            "before import — structural columns are ready, but DHIS2 will reject rows missing these values."
+            "before the template can be saved. Every compulsory field of a selected stage must be mapped on that sheet."
           )}
         </Alert>
       ) : (
@@ -591,12 +602,22 @@ const StepColumns = ({
         </Alert>    
       )}
 
+      {mandatoryFields.dataElements.length > 0 && (
+        <Alert variant="warning" className="mb-3" data-im-invalid>
+          <ul className="mb-0">
+            {mandatoryFields.dataElements.map((field) => (
+              <li key={field.message}>{t(field.message)}</li>
+            ))}
+          </ul>
+        </Alert>
+      )}
+
       {hasMandatoryGaps && (
         <section className="im-map-section im-mandatory-panel">
           <h6 className="im-map-section__title">{t("Mandatory unmapped")}</h6>
           <p className="text-muted small mb-3">
             {t(
-              "Pick an Excel column for each required field. DHIS2 will reject patients or events if these stay unmapped."
+              "Pick an Excel column on this sheet for each required field. Save stays blocked until these are mapped."
             )}
           </p>
           <div className="im-mandatory-grid">
@@ -639,7 +660,9 @@ const StepColumns = ({
                         stageUid: d.stageUid,
                       },
                       columnChoices.filter(
-                        (c) => !d.stageUid || c.stages.includes(d.stageUid)
+                        (c) =>
+                          c.sheetName === d.sheet &&
+                          (!d.stageUid || c.stages.includes(d.stageUid))
                       )
                     )
                   )}

@@ -103,6 +103,16 @@ const StepImportResult = ({
         </span>
       </Alert>
 
+      {((patients.rejected ?? 0) > 0 ||
+        (result.rowsWithErrors ?? 0) > 0 ||
+        visibleErrors.length > 0) && (
+        <Alert variant="info" className="mb-3">
+          {t(
+            "Clients with any error are not imported. Fix the rows in the error file and upload them again."
+          )}
+        </Alert>
+      )}
+
       {orgUnitSummary && (
         <Alert variant="secondary" className="mb-3">
           {orgUnitSummary}

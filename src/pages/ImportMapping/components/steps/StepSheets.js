@@ -8,7 +8,9 @@ import {
   formStagesForMapping,
   isSheetActive,
   isSheetUsed,
+  orderStageIds,
   sheetStageUids,
+  stagesInProgramOrder,
   validateSheetsStep,
 } from "../../importMappingUtils";
 import { selectMenuProps } from "../../selectMenuProps";
@@ -98,8 +100,9 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
     const { sheet, info } = row;
     const dataRows = info?.dataRows ?? 0;
     const stages = sheetStageUids(sheet);
-    const stageNames = stages
-      .map((id) => (programMeta?.stages || []).find((s) => s.id === id)?.name || id)
+    const orderedStages = stagesInProgramOrder(programMeta, stages);
+    const stageNames = orderedStages
+      .map((stage) => stage.name || stage.displayName || stage.id)
       .filter(Boolean);
     const selectedRoles = [
       ...(sheet.registration
@@ -172,9 +175,10 @@ const StepSheets = ({ template, programMeta, inspect, onChange, onNext, onBack, 
                 const registration = (selected || []).some(
                   (o) => o.value === REG_OPTION_VALUE
                 );
-                const nextStages = (selected || [])
+                const picked = (selected || [])
                   .filter((o) => o.value !== REG_OPTION_VALUE)
                   .map((o) => o.value);
+                const nextStages = orderStageIds(programMeta, picked);
                 updateSheet(
                   sheet.sheet,
                   {

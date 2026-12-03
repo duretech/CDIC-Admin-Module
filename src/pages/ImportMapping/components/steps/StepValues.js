@@ -167,6 +167,17 @@ const StepValues = ({
       }
       stageGroup.rows.push(row);
     });
+    sheetGroups.forEach((sheetGroup) => {
+      const rank = new Map(
+        (programMeta?.stages || []).map((stage, index) => [stage.id, index])
+      );
+      sheetGroup.stages.sort((a, b) => {
+        const ar = rank.has(a.stageKey) ? rank.get(a.stageKey) : -1;
+        const br = rank.has(b.stageKey) ? rank.get(b.stageKey) : -1;
+        if (ar !== br) return ar - br;
+        return 0;
+      });
+    });
     return sheetGroups;
   };
 

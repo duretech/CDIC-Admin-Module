@@ -8,6 +8,7 @@ import {
   clearOrgUnitColumnMappings,
   findOrgUnitMappings,
   focusFirstValidationIssue,
+  compulsoryStageFieldErrors,
   isYearOnlyDateFormat,
   validatePatientIdForSettings,
   withoutYearOnlyDateFormats,
@@ -148,6 +149,14 @@ const StepSettings = ({
       focusFirstValidationIssue();
       return;
     }
+    const missingStageFields = compulsoryStageFieldErrors(template, programMeta).map(
+      (field) => field.message
+    );
+    if (missingStageFields.length) {
+      setLocalError(missingStageFields);
+      focusFirstValidationIssue();
+      return;
+    }
 
     try {
       const programUid = template.programUid || programMeta?.id;
@@ -178,7 +187,15 @@ const StepSettings = ({
         <>
           {localError && (
             <Alert variant="danger" data-im-invalid>
-              {t(localError)}
+              {Array.isArray(localError) ? (
+                <ul className="mb-0">
+                  {localError.map((item, index) => (
+                    <li key={`${item}-${index}`}>{t(item)}</li>
+                  ))}
+                </ul>
+              ) : (
+                t(localError)
+              )}
             </Alert>
           )}
           <ApiErrorAlert
