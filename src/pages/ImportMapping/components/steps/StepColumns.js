@@ -721,7 +721,7 @@ const StepColumns = ({
               className="im-map-toggle"
               onClick={() => setShowNotImported((v) => !v)}
             >
-              {showNotImported ? t("Hide") : t("Show")} {t("Columns not imported")} (
+              {showNotImported ? t("Hide") : t("Show")} {t("Unmapped Columns")} (
               {ignoredRows.length})
             </button>
             {showNotImported && (
