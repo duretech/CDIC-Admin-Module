@@ -40,7 +40,7 @@ The `basename` defines the deployment folder name.
 
 Deployment URL:
 ```
-https://YOUR_SERVER_URL/cdicv2
+https://YOUR_SERVER_URL/cdicdashboardv2
 ```
 
 ---
@@ -65,15 +65,15 @@ Required files:
 npm run build
 ```
 
-2. Create folder `cdicv2` on server
+2. Create folder `cdicdashboardv2` on server
 
 3. Copy build ZIP into folder
 
-4. Extract ZIP inside `cdicv2`
+4. Extract ZIP inside `cdicdashboardv2`
 
 5. Verify URL
 ```
-https://YOUR_SERVER_URL/cdicv2
+https://YOUR_SERVER_URL/cdicdashboardv2
 ```
 
 ---
