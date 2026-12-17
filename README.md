@@ -34,6 +34,50 @@ export const adminAccountPassword = "YOUR_ADMIN_ACCOUNT_PASSWORD";
 
 ---
 
+## 🔐 Encryption secrets
+
+The app encrypts values in the browser. The source ships with placeholders only. Replace each placeholder with a value you generate locally, then rebuild. Do not commit the real values.
+
+These values are compiled into the frontend bundle. They keep the repository free of real keys. They do not stay secret from someone who can read the built JavaScript.
+
+Use the same key and IV everywhere that must read data encrypted by another environment. Changing a value makes data already encrypted with the old value unreadable.
+
+### Which file to edit
+
+| Placeholder | File | Rule |
+|---|---|---|
+| `YOUR_AES_KEY_16B` | `src/AesEnc.js` | Exactly 16, 24, or 32 characters (AES-128, AES-192, or AES-256) |
+| `YOUR_AES_IV_16CH` | `src/AesEnc.js` | Exactly 16 characters |
+
+`AesEnc.js` encrypts login credentials and other values stored in the browser.
+
+### How to create the values
+
+From the project root, with Node.js:
+
+```bash
+# AesEnc.js SECRET_KEY — 32 characters, AES-256
+node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"
+
+# AesEnc.js INIT_VECTOR — 16 characters
+node -e "console.log(require('crypto').randomBytes(8).toString('hex'))"
+```
+
+OpenSSL does the same thing:
+
+```bash
+openssl rand -hex 16
+openssl rand -hex 8
+```
+
+### Replace them
+
+1. Generate one key and one IV for `src/AesEnc.js`.
+2. Replace `YOUR_AES_KEY_16B` and `YOUR_AES_IV_16CH` in that file. The key length must be 16, 24, or 32 characters, and the IV must be 16 characters. A different length makes AES encryption fail.
+3. Rebuild with `npm run build`.
+
+---
+
 ## 📁 Deployment Folder (basename)
 
 The `basename` defines the deployment folder name.
@@ -81,6 +125,7 @@ https://YOUR_SERVER_URL/cdicdashboardv2
 ## ✅ Final Checklist
 
 - runtime-config.json updated
+- encryption placeholders replaced in `AesEnc.js`
 - placeholder Base64 key replaced during deployment
 - basename matches folder
 - media folder created
