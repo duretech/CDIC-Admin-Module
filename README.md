@@ -28,10 +28,59 @@ export const appBaseUrl = "https://YOUR_SERVER_URL/";
 export const appApiUrl = "https://YOUR_SERVER_URL/service/api/";
 export const adminAccountEmail = "YOUR_ADMIN_ACCOUNT_EMAIL";
 export const adminAccountPassword = "YOUR_ADMIN_ACCOUNT_PASSWORD";
+
+export const static_access_token = "YOUR_BASIC_AUTH_KEY"
 ```
 
 > Use the **Email ID & Password** of the account from which you have created the program from the Smart Setup at the place of **YOUR_ADMIN_ACCOUNT_EMAIL & YOUR_ADMIN_ACCOUNT_PASSWORD** respectively.
 
+
+> Replace `YOUR_BASIC_AUTH_KEY` with your **own Base64-encoded key** during development and deployment.
+
+---
+
+## 🔐 Basic Authentication Configuration
+
+Basic Authentication requires a Base64-encoded value derived from username and password use below default credentials for same:
+
+```
+username:admin
+password:Test@123
+```
+
+### Example Format (Placeholder Only)
+
+```
+Basic YOUR_BASIC_AUTH_KEY
+```
+
+⚠️ The above value is a **placeholder** and does NOT represent real credentials.
+
+---
+
+## 🛠 How to Generate Base64 Auth
+
+### JavaScript
+```js
+const username = "admin";
+const password = "Test@123";
+const auth = "Basic " + btoa(username + ":" + password);
+
+console.log(auth);
+```
+#Copy the auth value from console and use it as Authorization header
+
+### Java
+```java
+String username = "admin";
+String password = "Test@123";
+
+String auth = "Basic " + Base64.getEncoder()
+    .encodeToString((username + ":" + password).getBytes());
+
+System.out.println(auth);
+```
+#Copy the auth value from console and use it as Authorization header
 ---
 
 ## 🔐 Encryption secrets
@@ -124,7 +173,7 @@ https://YOUR_SERVER_URL/cdicdashboardv2
 
 ## ✅ Final Checklist
 
-- runtime-config.json updated
+- appConfig.json updated
 - encryption placeholders replaced in `AesEnc.js`
 - placeholder Base64 key replaced during deployment
 - basename matches folder
